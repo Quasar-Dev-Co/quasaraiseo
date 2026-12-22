@@ -59,4 +59,6 @@ export const clientLinksApi = {
   create: (input: NewClientLink) => request<{ id: string; url: string; emailed: boolean }>("", "POST", input),
   send: (id: string) => request(`/${encodeURIComponent(id)}/send`, "POST"),
   setActive: (id: string, active: boolean) => request(`/${encodeURIComponent(id)}`, "PATCH", { active }),
+  /** Only for links that are off or expired. */
+  remove: (id: string) => request(`/${encodeURIComponent(id)}`, "DELETE"),
 };

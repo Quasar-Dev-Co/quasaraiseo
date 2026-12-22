@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, Check, Copy, ExternalLink, Link2, Loader2, Mail, ShieldAlert } from "lucide-react";
+import { AlertCircle, Check, Copy, ExternalLink, Link2, Loader2, Mail, ShieldAlert, Trash2 } from "lucide-react";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -65,6 +65,9 @@ function LinkRow({ link, canSend, onError, onDone }: { link: ClientLink; canSend
   const toggle = () => {
     if (!link.active || confirm(`Turn off the link of ${link.name}? It stops working right away.`)) act(() => clientLinksApi.setActive(link.id, !link.active));
   };
+  const remove = () => {
+    if (confirm(`Delete the link of ${link.name} (${link.email})? This cannot be undone.`)) act(() => clientLinksApi.remove(link.id));
+  };
 
   const status = link.usable ? "Works" : link.active ? "Expired" : "Off";
   const facts = [
@@ -94,6 +97,11 @@ function LinkRow({ link, canSend, onError, onDone }: { link: ClientLink; canSend
         {(link.usable || !link.active) && (
           <Button type="button" size="lg" variant={link.active ? "destructive" : "outline"} onClick={toggle} disabled={busy}>
             {link.active ? "Turn off" : "Turn on"}
+          </Button>
+        )}
+        {!link.usable && (
+          <Button type="button" size="lg" variant="destructive" onClick={remove} disabled={busy}>
+            <Trash2 /> Delete
           </Button>
         )}
       </div>
