@@ -8,7 +8,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## Quasar AI SEO — Feature Status
 
-Last updated: 2026-12-21
+Last updated: 2026-12-23
 
 | Feature | Status | Where |
 |---|---|---|
@@ -32,6 +32,7 @@ Last updated: 2026-12-21
 | Multiple Google accounts | Have | Settings → Google Connect: the admin adds any number of Google accounts (`components/settings/google-accounts.tsx`); Search Console and Analytics list the websites from all of them, grouped by account, and each data call goes to the account that owns the site (`lib/google-api.ts`). Backend: table `GoogleAccount` (`google-accounts.ts`, tokens encrypted, the old connection is copied in on first start). Contract: `docs/backend-google-accounts-and-mcp.md` |
 | Admin MCP server | Have | Settings → MCP access (super only, `components/settings/mcp-access-tab.tsx`): access keys with an access level — **Read only** (13 data tools + read-only WordPress tools) or **Read + change WordPress sites** (adds tools that edit posts, SEO fields, menus, media, setup, custom designs and start backups) — and copy-paste setup for Claude Code, Cursor, Claude.ai/Claude Desktop and ChatGPT. 52 tools in all; `quasar_guide` gives agents the rules and recipes. Backend: `POST /mcp` and `/api/admin-mcp` (`modules/admin-mcp/`: `mcp-tools.ts` data tools, `mcp-wordpress-tools.ts` WordPress tools run through MCP Chat's code via `runWordPressTool`, so edits show in History with Undo; table `McpAccessKey` with `access`). Tool reference: `docs/mcp-server-tools.md`. Contract: `docs/backend-google-accounts-and-mcp.md` |
 | Client links (no login) | Have | `/client-links` (super only): pick a connected website, enter the customer's name and email, and email or copy a link that opens that website's results in the client portal (`client_quasar_ai_seo`) without a login. Links have an end date, show when they were opened, and can be turned off at once. `lib/client-links-api.ts`; backend `modules/portal/portal.links.ts` (`/api/client-links`, table `PortalLink`). Needs `PORTAL_URL` in the backend `.env`; emailing stays off while that is localhost |
+| Portal enquiries | Have | Someone who opens the client portal without a link sees no sign-in, only a short form (name, email, website, message). It is saved (table `PortalEnquiry`), emailed to our own mailbox (`PORTAL_TEAM_EMAIL`, else `SMTP_FROM_EMAIL`, reply goes to the visitor) and listed under `/enquiries` for everyone signed in: reply, mark done, delete. `lib/enquiries-api.ts`; backend `modules/portal/portal.enquiries.ts` (`POST /api/portal/enquiries`, 5 per hour per address, hidden bot field; `/api/enquiries`) |
 | Own file storage (no AWS) | Have | Every file the backend saves (AI images, logos, skills, MCP Chat uploads, reports, saved pages) goes to one bucket on our VPS through `src/lib/storage.ts` on the backend (`S3_ENDPOINT` + `AWS_S3_BUCKET` in `.env`). Skills, uploads and reports keep a working copy in `STORAGE_DIR` that is fetched back from the bucket when missing; paths saved by the old server still work. `npx tsx scripts/upload-storage.ts <folder>` copies an old storage folder in and checks it |
 | WordPress publishing | Have | `/post-create` |
 | Branding extraction | Have | Branding module |
