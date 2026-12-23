@@ -148,7 +148,6 @@ export const NAV_GROUPS: NavGroup[] = [
         hint: "Send customers their results",
         description: "Send a customer a link to the results of their website. They open it and see everything, without a login.",
         icon: Send,
-        superOnly: true,
       },
       {
         href: "/enquiries",

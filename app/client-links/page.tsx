@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, Check, Copy, ExternalLink, Link2, Loader2, Mail, PowerOff, ShieldAlert, Trash2, type LucideIcon } from "lucide-react";
+import { AlertCircle, Check, Copy, ExternalLink, Link2, Loader2, Mail, PowerOff, Trash2, type LucideIcon } from "lucide-react";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -11,10 +11,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
 } from "@/components/ui/shadcn-alert-dialog";
-import { useAuth } from "@/hooks/use-auth";
 import { clientLinksApi, type ClientLink, type LinkWebsite } from "@/lib/client-links-api";
 
-// Admin only: make a link to a customer's results and email it. The customer
+// Everyone signed in: make a link to a customer's results and email it. The customer
 // opens it in the client portal without a login.
 
 const DURATIONS = [
@@ -275,19 +274,10 @@ function ClientLinks() {
 }
 
 export default function ClientLinksPage() {
-  const { user } = useAuth();
   return (
     <RequireAuth>
       <DashboardLayout>
-        {user && user.role !== "super" ? (
-          <div className="mx-auto mt-16 max-w-md text-center">
-            <ShieldAlert className="mx-auto size-8 text-slate-400" />
-            <h1 className="mt-3 text-lg font-semibold text-slate-950 dark:text-white">Only admins can open Client links</h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Ask an admin to send a customer their results.</p>
-          </div>
-        ) : (
-          <ClientLinks />
-        )}
+        <ClientLinks />
       </DashboardLayout>
     </RequireAuth>
   );
