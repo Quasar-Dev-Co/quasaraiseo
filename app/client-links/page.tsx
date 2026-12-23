@@ -1,12 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, Check, Copy, ExternalLink, Link2, Loader2, Mail, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Copy, ExternalLink, Link2, Loader2, Mail, PowerOff, ShieldAlert, Trash2, type LucideIcon } from "lucide-react";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
+} from "@/components/ui/shadcn-alert-dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { clientLinksApi, type ClientLink, type LinkWebsite } from "@/lib/client-links-api";
 
@@ -46,8 +50,12 @@ function CopyButton({ url }: { url: string }) {
   );
 }
 
+// What a button asks before it acts.
+type Ask = { icon: LucideIcon; title: string; text: string; action: string; danger?: boolean; run: () => Promise<unknown> };
+
 function LinkRow({ link, canSend, onError, onDone }: { link: ClientLink; canSend: boolean; onError: (text: string) => void; onDone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<Ask | null>(null);
   const act = async (action: () => Promise<unknown>) => {
     setBusy(true);
     try {
@@ -59,15 +67,15 @@ function LinkRow({ link, canSend, onError, onDone }: { link: ClientLink; canSend
       setBusy(false);
     }
   };
-  const send = () => {
-    if (confirm(`Email this link to ${link.email}?`)) act(() => clientLinksApi.send(link.id));
-  };
-  const toggle = () => {
-    if (!link.active || confirm(`Turn off the link of ${link.name}? It stops working right away.`)) act(() => clientLinksApi.setActive(link.id, !link.active));
-  };
-  const remove = () => {
-    if (confirm(`Delete the link of ${link.name} (${link.email})? This cannot be undone.`)) act(() => clientLinksApi.remove(link.id));
-  };
+  const send = () =>
+    setAsk({ icon: Mail, title: "Email this link?", text: `${link.name} gets the link to the results of ${link.siteName} at ${link.email}.`, action: "Send email", run: () => clientLinksApi.send(link.id) });
+  const toggle = () =>
+    link.active
+      ? setAsk({ icon: PowerOff, title: "Turn off this link?", text: `The link of ${link.name} stops working right away. You can turn it on again later.`, action: "Turn off", danger: true, run: () => clientLinksApi.setActive(link.id, false) })
+      : act(() => clientLinksApi.setActive(link.id, true));
+  const remove = () =>
+    setAsk({ icon: Trash2, title: "Delete this link?", text: `The link of ${link.name} (${link.email}) is removed for good. This cannot be undone.`, action: "Delete", danger: true, run: () => clientLinksApi.remove(link.id) });
+  const Shown = ask?.icon ?? Mail;
 
   const status = link.usable ? "Works" : link.active ? "Expired" : "Off";
   const facts = [
@@ -105,6 +113,26 @@ function LinkRow({ link, canSend, onError, onDone }: { link: ClientLink; canSend
           </Button>
         )}
       </div>
+      <AlertDialog open={ask !== null} onOpenChange={(open) => { if (!open) setAsk(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia className={ask?.danger ? "bg-destructive/10 text-destructive" : "bg-brand-50 text-brand-700 dark:bg-brand-400/10 dark:text-brand-300"}>
+              <Shown />
+            </AlertDialogMedia>
+            <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{ask?.text}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant={ask?.danger ? "destructive" : "default"}
+              onClick={() => { if (ask) act(ask.run); setAsk(null); }}
+            >
+              {ask?.action}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </li>
   );
 }
