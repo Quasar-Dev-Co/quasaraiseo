@@ -176,7 +176,7 @@ export function McpAccessTab() {
 
   const serverUrl = overview?.serverUrl ?? `${BACKEND_URL.replace(/\/+$/, "")}/mcp`;
   const tools = overview?.tools.length ? overview.tools : PLANNED_MCP_TOOLS;
-  const readTools = tools.filter((t) => !t.access || t.access === "read");
+  const readTools = tools.filter((t) => t.access !== "manage");
   const manageTools = tools.filter((t) => t.access === "manage");
   const keys = overview?.keys ?? [];
   const activeClient = CLIENTS.find((c) => c.id === client) ?? CLIENTS[0];
@@ -303,7 +303,7 @@ export function McpAccessTab() {
                         <span className="text-[14px] font-bold text-slate-900 dark:text-white">{key.name}</span>
                         <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-white/10 dark:text-slate-300">{key.prefix}…</code>
                         <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${key.access === "manage" ? "bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}>
-                          {key.access === "full" ? "Full system" : key.access === "manage" ? "Read + change sites" : "Read only"}
+                          {key.access === "manage" ? "Read + change sites" : "Read only"}
                         </span>
                         {expired && <span className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700 dark:bg-red-400/10 dark:text-red-300">Expired</span>}
                       </div>

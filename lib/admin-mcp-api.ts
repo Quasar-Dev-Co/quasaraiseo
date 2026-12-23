@@ -38,7 +38,7 @@ export interface McpAccessKey {
   access?: McpKeyAccess;
 }
 
-export type McpKeyAccess = "read" | "manage" | "full";
+export type McpKeyAccess = "read" | "manage";
 
 export interface McpServerTool {
   name: string;
