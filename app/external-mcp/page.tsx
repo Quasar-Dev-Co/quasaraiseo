@@ -6,6 +6,7 @@ import {
   MousePointerClick, Plug, RefreshCw, Search, Server, ShieldAlert, Terminal, Trash2, Undo2, Unplug, Zap, type LucideIcon,
 } from "lucide-react";
 
+import { Antigravity, Claude, ClaudeCode, Cursor, MCP, MetaAI, OpenAI } from "@lobehub/icons";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { RequireAuth } from "@/components/auth/require-auth";
@@ -86,16 +87,27 @@ type AppGuide = {
   id: string;
   name: string;
   note: string;
-  mark: string;
+  logo: ReactNode;
   oneClick?: { label: string; href: (url: string) => string };
   open?: { label: string; href: string };
   steps: (url: string) => ReactNode[];
   copy?: (url: string) => { label: string; value: string }[];
 };
 
+// VS Code's logo (not in @lobehub/icons), drawn like the other brand tiles.
+function VsCodeLogo() {
+  return (
+    <span className="flex size-10 items-center justify-center bg-[#007ACC]">
+      <svg viewBox="0 0 24 24" className="size-6" fill="#fff" aria-hidden="true">
+        <path d="M23.15 2.587 18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z" />
+      </svg>
+    </span>
+  );
+}
+
 const APPS: AppGuide[] = [
   {
-    id: "claude", name: "Claude", mark: "C", note: "claude.ai, Claude Desktop and the Claude phone app",
+    id: "claude", name: "Claude", logo: <Claude.Avatar size={40} shape="square" />, note: "claude.ai, Claude Desktop and the Claude phone app",
     open: { label: "Open Claude connectors", href: "https://claude.ai/settings/connectors" },
     steps: () => [
       <>Click <b>Open Claude connectors</b> (Settings → Connectors).</>,
@@ -105,7 +117,7 @@ const APPS: AppGuide[] = [
     ],
   },
   {
-    id: "chatgpt", name: "ChatGPT", mark: "G", note: "chatgpt.com (Plus, Pro, Business, Enterprise, Edu)",
+    id: "chatgpt", name: "ChatGPT", logo: <OpenAI.Avatar size={40} shape="square" />, note: "chatgpt.com (Plus, Pro, Business, Enterprise, Edu)",
     open: { label: "Open ChatGPT apps", href: "https://chatgpt.com/plugins" },
     steps: () => [
       <>Click <b>Open ChatGPT apps</b>, then <b>+</b> → <b>Create MCP App</b>. (Older accounts: Settings → Apps → Advanced settings → turn on <b>Developer mode</b> → <b>Create app</b>.)</>,
@@ -115,7 +127,7 @@ const APPS: AppGuide[] = [
     ],
   },
   {
-    id: "muse", name: "Meta AI (Muse Spark)", mark: "M", note: "meta.ai and Meta Muse",
+    id: "muse", name: "Meta AI (Muse Spark)", logo: <MetaAI.Avatar size={40} shape="square" />, note: "meta.ai and Meta Muse",
     open: { label: "Open Meta AI", href: "https://www.meta.ai/" },
     steps: () => [
       <>Click <b>Copy the message for Muse</b> and paste it into a new Meta AI chat.</>,
@@ -128,7 +140,7 @@ const APPS: AppGuide[] = [
     }],
   },
   {
-    id: "antigravity", name: "Antigravity", mark: "A", note: "Google Antigravity (IDE and agy CLI)",
+    id: "antigravity", name: "Antigravity", logo: <Antigravity.Avatar size={40} shape="square" />, note: "Google Antigravity (IDE and agy CLI)",
     steps: () => [
       <>In Antigravity open the agent panel <b>…</b> → <b>MCP Servers</b> → <b>Manage MCP Servers</b> → <b>View raw config</b>.</>,
       <>Add the <b>quasar-seo</b> entry below inside <code>mcpServers</code> and save (file: <code>~/.gemini/config/mcp_config.json</code>).</>,
@@ -140,22 +152,22 @@ const APPS: AppGuide[] = [
     ],
   },
   {
-    id: "cursor", name: "Cursor", mark: "Cu", note: "One click: installs, then signs in",
+    id: "cursor", name: "Cursor", logo: <Cursor.Avatar size={40} shape="square" />, note: "One click: installs, then signs in",
     oneClick: { label: "Add to Cursor", href: (url) => `cursor://anysphere.cursor-deeplink/mcp/install?name=quasar-seo&config=${btoa(JSON.stringify({ url }))}` },
     steps: () => [<>Click <b>Add to Cursor</b> and confirm in Cursor.</>, <>Click <b>Connect</b> next to quasar-seo in Cursor’s MCP settings, then <b>Allow</b> in Quasar.</>],
   },
   {
-    id: "vscode", name: "VS Code", mark: "VS", note: "One click: GitHub Copilot agent mode",
+    id: "vscode", name: "VS Code", logo: <VsCodeLogo />, note: "One click: GitHub Copilot agent mode",
     oneClick: { label: "Add to VS Code", href: (url) => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "quasar-seo", type: "http", url }))}` },
     steps: () => [<>Click <b>Add to VS Code</b> and click <b>Install</b> in VS Code.</>, <>Start the server; VS Code opens Quasar to sign in. Click <b>Allow</b>.</>],
   },
   {
-    id: "claude-code", name: "Claude Code", mark: ">_", note: "Terminal",
+    id: "claude-code", name: "Claude Code", logo: <ClaudeCode.Avatar size={40} shape="square" />, note: "Terminal",
     steps: () => [<>Run the command below in a terminal.</>, <>In Claude Code type <b>/mcp</b>, choose quasar-seo → <b>Authenticate</b>, then <b>Allow</b> in Quasar.</>],
     copy: (url) => [{ label: "Copy command", value: `claude mcp add --transport http quasar-seo ${url}` }],
   },
   {
-    id: "other", name: "Any other MCP app", mark: "+", note: "Windsurf, Zed, n8n, LM Studio, your own agent…",
+    id: "other", name: "Any other MCP app", logo: <MCP.Avatar size={40} shape="square" />, note: "Windsurf, Zed, n8n, LM Studio, your own agent…",
     steps: () => [
       <>Add a remote MCP server (Streamable HTTP) with the server address above. Apps that support sign-in (OAuth) open Quasar: click <b>Allow</b>.</>,
       <>Apps without sign-in: create a key under <b>Connections → Access key for other apps</b> and send it as <code>Authorization: Bearer …</code>, or add <code>?key=…</code> to the address.</>,
@@ -169,7 +181,7 @@ function AppCard({ app, url }: { app: AppGuide; url: string }) {
   return (
     <div className={`${card} flex flex-col p-4`}>
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[13px] font-bold text-white dark:bg-white dark:text-slate-900">{app.mark}</span>
+        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-slate-200 dark:ring-white/10">{app.logo}</span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-slate-950 dark:text-white">{app.name}</p>
           <p className="text-[13px] text-slate-500 dark:text-slate-400">{app.note}</p>
