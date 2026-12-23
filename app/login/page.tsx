@@ -15,6 +15,12 @@ interface FieldErrors {
   password?: string
 }
 
+/** Where to go after signing in: ?next= when it is a page of this site, else the dashboard. */
+function nextPage(): string {
+  const next = new URLSearchParams(window.location.search).get("next") ?? ""
+  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/dashboard"
+}
+
 export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -25,7 +31,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
-      router.replace("/dashboard")
+      router.replace(nextPage())
     }
   }, [authLoading, isAuthenticated, router])
 
@@ -62,7 +68,7 @@ export default function LoginPage() {
 
     try {
       await login(email, password)
-      router.push("/dashboard")
+      router.push(nextPage())
     } catch (err) {
       if (authApi.isAuthApiError(err)) {
         const status = err.status

@@ -12,7 +12,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loading && !isAuthenticated) {
-      router.replace("/login");
+      // Come back here after signing in (for example the External MCP Allow screen).
+      const here = window.location.pathname + window.location.search;
+      router.replace(here && here !== "/" ? `/login?next=${encodeURIComponent(here)}` : "/login");
     }
   }, [loading, isAuthenticated, router]);
 

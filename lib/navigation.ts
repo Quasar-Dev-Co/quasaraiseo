@@ -15,6 +15,7 @@ import {
   Settings,
   Users,
   type LucideIcon,
+  Cable,
 } from "lucide-react";
 
 // One source of truth for what each area of the app is called and what it is
@@ -106,6 +107,14 @@ export const NAV_GROUPS: NavGroup[] = [
         hint: "Extra tools the agent can use",
         description: "Add outside MCP servers (for example a site's own publishing tools) that MCP Chat can call.",
         icon: Server,
+      },
+      {
+        href: "/external-mcp",
+        label: "External MCP",
+        hint: "Connect Claude, ChatGPT and other AI apps",
+        description: "Connect Claude, ChatGPT, Meta AI, Antigravity, Cursor or any MCP app to Quasar, and track and undo everything they change.",
+        icon: Cable,
+        superOnly: true,
       },
       {
         href: "/wordpress",
