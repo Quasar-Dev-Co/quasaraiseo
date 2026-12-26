@@ -12,10 +12,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
 } from "@/components/ui/shadcn-alert-dialog";
-import { clientApprovalsApi, type Approvals, type Choice, type Fix, type FixItem, type GeoItem, type SpeedItem, type Text } from "@/lib/client-approvals-api";
+import { clientApprovalsApi, type Approvals, type Choice, type Fix, type AiFigures, type FixItem, type GeoItem, type ReportItem, type SpeedItem, type Text } from "@/lib/client-approvals-api";
 import { authToken, realtimeUrl } from "@/lib/client-messages-api";
 
-// What a connected AI app added for clients (technical fixes, AI answer checks, speed tests) waits here until
+// What a connected AI app added for clients (technical fixes, monthly reports, AI answer checks, speed tests) waits here until
 // someone approves it. Live (Socket.IO /team): new items and choices of colleagues show by themselves.
 
 const card = "rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/50";
@@ -130,12 +130,104 @@ function SpeedRow({ item, buttons }: { item: SpeedItem; buttons: ReactNode }) {
   );
 }
 
-const only = (part: Partial<Choice>): Choice => ({ fixes: [], geo: [], speed: [], ...part });
+const num = (n: number | null | undefined) => (n == null ? "not measured" : n.toLocaleString());
+const CHANNELS = [["aio", "Google AI"], ["gpt", "ChatGPT"], ["google", "Google"]] as const;
+const CHECK = { yes: "Named", no: "Not named", source: "Source of the answer", top: "At the top" };
+
+/** Every figure of a report, because all of it becomes visible to the client. */
+function Figures({ ai }: { ai: AiFigures | null }) {
+  if (!ai) return <span className="text-slate-500">Empty</span>;
+  const head = "text-xs font-medium text-slate-500 dark:text-slate-400", box = "mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-white/5 dark:border-white/10";
+  return (
+    <div className="space-y-3">
+      <ul className="space-y-0.5">
+        <li>Seen in AI answers: <b className="tabular-nums">{num(ai.now)}</b> (period before: {num(ai.prev)})</li>
+        {ai.chatgpt && <li>Visitors via ChatGPT: <b className="tabular-nums">{num(ai.chatgpt[0])}</b> (period before: {num(ai.chatgpt[1])})</li>}
+      </ul>
+      {!!ai.weekly?.length && (
+        <div>
+          <p className={head}>Seen in AI answers per week</p>
+          <ul className="mt-1 flex flex-wrap gap-1.5">
+            {ai.weekly.map((w) => <li key={w.start} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums dark:bg-white/10">{date(w.start)}: <b>{w.value === null ? "–" : num(w.value)}</b></li>)}
+          </ul>
+        </div>
+      )}
+      {!!ai.pages?.length && (
+        <div>
+          <p className={head}>Pages AI shows most (before → now)</p>
+          <ul className={box}>
+            {ai.pages.map((p) => (
+              <li key={p.title} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+                <span className="min-w-0 break-words">{p.url && /^https?:\/\//i.test(p.url) ? <a href={p.url} target="_blank" rel="noreferrer noopener" className="hover:underline">{p.title}</a> : p.title}</span>
+                <span className="shrink-0 tabular-nums">{p.prev == null ? "–" : num(p.prev)} → <b>{num(p.now)}</b></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!!ai.checks?.length && (
+        <div>
+          <p className={head}>Checked questions</p>
+          <ul className={box}>
+            {ai.checks.map((c) => (
+              <li key={c.question} className="px-3 py-2">
+                <p className="break-words font-medium">“{c.question}”</p>
+                <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
+                  {CHANNELS.map(([key, label]) => (
+                    <div key={key} className="min-w-0"><span className={head}>{label}: {c[key] ? CHECK[c[key][0]] : "not checked"}</span>{c[key] && <div><Both value={c[key][1]} /></div>}</div>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportRow({ item, buttons }: { item: ReportItem; buttons: ReactNode }) {
+  const { report, pending } = item;
+  const label = "text-xs font-medium text-slate-500 dark:text-slate-400";
+  const parts = ([["title", "Title"], ["note", "Note"], ["ai", "AI answer figures"]] as const).filter(([key]) => (pending ? key in pending : key !== "title" && report[key]));
+  const show = (key: "title" | "note" | "ai", from: Partial<typeof report>) => (key === "ai" ? <Figures ai={from.ai ?? null} /> : <Both value={from[key] ?? null} />);
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-200">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-slate-950 dark:text-white">Monthly report of {date(report.reportDate)}</span>
+          <Badge>{pending ? "Change" : "AI answers"}</Badge>
+        </p>
+        {!pending && <p className="mt-0.5"><Both value={report.title} /></p>}
+        <dl className="mt-2 space-y-3">
+          {parts.map(([key, name]) => (
+            <div key={key}>
+              <dt className={label}>{name}</dt>
+              <dd className="mt-0.5">
+                {pending ? (
+                  <div className="grid items-start gap-4 xl:grid-cols-2">
+                    <div className="text-slate-500 dark:text-slate-400"><p className={label}>The client sees now</p>{show(key, report)}</div>
+                    <div><p className={label}>Becomes</p>{show(key, pending)}</div>
+                  </div>
+                ) : show(key, report)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {item.approvedBy && !pending && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Approved by {item.approvedBy}</p>}
+      </div>
+      {buttons}
+    </li>
+  );
+}
+
+const only = (part: Partial<Choice>): Choice => ({ fixes: [], reports: [], geo: [], speed: [], ...part });
+const size = (c: Choice) => c.fixes.length + c.reports.length + c.geo.length + c.speed.length;
 
 function SiteGroup({ group, waiting, busy, act, ask }: { group: { id: string; name: string; url: string } & Choice; waiting: boolean; busy: boolean; act: Act; ask: (a: Ask) => void }) {
-  const total = group.fixes.length + group.geo.length + group.speed.length;
+  const total = size(group);
   const reject = (choice: Choice, name: string) => {
-    const change = choice.fixes.length === 1 && !choice.geo.length && !choice.speed.length && Boolean(choice.fixes[0].pending);
+    const change = size(choice) === 1 && Boolean((choice.fixes[0] ?? choice.reports[0])?.pending);
     ask({
       title: change ? "Reject this change?" : `Reject ${name}?`,
       text: change ? "The change is dropped. The client keeps seeing the current version." : "New items are deleted, and proposed changes are dropped. The client never sees them. This cannot be undone here.",
@@ -160,7 +252,7 @@ function SiteGroup({ group, waiting, busy, act, ask }: { group: { id: string; na
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-slate-950 dark:text-white">{group.name}</h2>
           <p className="text-[13px] text-slate-600 dark:text-slate-400">
-            {[group.fixes.length && many(group.fixes.length, "technical fix", "technical fixes"), group.geo.length && many(group.geo.length, "AI answer check"), group.speed.length && many(group.speed.length, "speed test")].filter(Boolean).join(" · ")}
+            {[group.fixes.length && many(group.fixes.length, "technical fix", "technical fixes"), group.reports.length && many(group.reports.length, "monthly report"), group.geo.length && many(group.geo.length, "AI answer check"), group.speed.length && many(group.speed.length, "speed test")].filter(Boolean).join(" · ")}
           </p>
         </div>
         {waiting && total > 1 && (
@@ -172,6 +264,7 @@ function SiteGroup({ group, waiting, busy, act, ask }: { group: { id: string; na
       </header>
       <ul className="divide-y divide-slate-100 dark:divide-white/5">
         {group.fixes.map((f) => <FixRow key={f.id} item={f} buttons={buttons(only({ fixes: [f] }), f.fix.title?.nl ?? "this fix")} />)}
+        {group.reports.map((r) => <ReportRow key={r.id} item={r} buttons={buttons(only({ reports: [r] }), `the report of ${date(r.report.reportDate)}`)} />)}
         {group.geo.map((g) => <GeoRow key={g.id} item={g} buttons={buttons(only({ geo: [g] }), `the check “${g.query}”`)} />)}
         {group.speed.map((s) => <SpeedRow key={s.id} item={s} buttons={buttons(only({ speed: [s] }), "the speed test")} />)}
       </ul>
@@ -231,11 +324,12 @@ function ClientApprovals() {
   const shown = tab === "waiting" ? data : data?.approved;
   const groups = useMemo(() => {
     const bySite = new Map<string, { id: string; name: string; url: string } & Choice>();
-    const of = (i: FixItem | GeoItem | SpeedItem) => {
+    const of = (i: FixItem | ReportItem | GeoItem | SpeedItem) => {
       if (!bySite.has(i.siteId)) bySite.set(i.siteId, { id: i.siteId, name: i.siteName, url: i.siteUrl, ...only({}) });
       return bySite.get(i.siteId)!;
     };
     shown?.fixes.forEach((f) => of(f).fixes.push(f));
+    shown?.reports.forEach((r) => of(r).reports.push(r));
     shown?.geo.forEach((g) => of(g).geo.push(g));
     shown?.speed.forEach((s) => of(s).speed.push(s));
     return [...bySite.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -276,7 +370,7 @@ function ClientApprovals() {
         <div className={`${card} px-5 py-10 text-center`}>
           <BadgeCheck className="mx-auto size-7 text-slate-400" />
           <p className="mt-2 text-sm font-medium text-slate-900 dark:text-white">{tab === "waiting" ? "Nothing waits for approval" : "Nothing from an AI app is visible yet"}</p>
-          <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600 dark:text-slate-400">When a connected AI app adds a technical fix, an AI answer check or a speed test for a client, it shows up here first.</p>
+          <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600 dark:text-slate-400">When a connected AI app adds a technical fix, a monthly report, an AI answer check or a speed test for a client, it shows up here first.</p>
         </div>
       ) : (
         <div className="space-y-4">

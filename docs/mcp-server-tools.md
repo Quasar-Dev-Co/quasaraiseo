@@ -215,6 +215,24 @@ Parameters: `site` (required), `brand_name`, `results` (required, 1 to 200): `qu
 ### `geo_report` — AI answers report (GEO)
 Read-only. Parameters: `site` (required), `days` (default 30), `approval` (`all`, `approved`, `draft`). Returns checks, mentions and mention rate in total and per platform, top questions, latest checks, and `client_sees` with the approved numbers only.
 
+### `portal_report_list` — Monthly reports of a client
+Read-only. Parameters: `site` (required). Date, title, `has_ai_figures`, `has_pdf` and `client_sees` per report, newest first, including drafts.
+
+### `portal_report_get` — Read a monthly report of a client
+Read-only. Parameters: `site` (required), `report_date` (default the newest). Returns `title`, `note` and `ai` in the form `portal_report_upsert` takes, plus `client_sees` and `waiting_change`.
+
+### `portal_report_upsert` — Save a monthly report for a client
+Changes data (draft). Tracked connections only. Send only numbers that were really measured.
+
+One report per website and date: the same date again changes that report. When the client already sees it, the old version stays visible until the change is approved. Texts for the client need Dutch and English (`{ nl, en }`).
+
+Parameters: `site`, `report_date`, `title` (required), `note`, and `ai` (required, replaces all figures):
+- `now` (required), `prev`: seen in AI answers, in 28 days and in the 28 days before
+- `chatgpt`: `[now, prev]` visitors via ChatGPT; the portal shows Google Analytics instead when that is connected
+- `weekly`: `[{ start, value }]`, oldest first; `value` is `null` when it was not measured
+- `pages`: `[{ title, url, now, prev }]`; the homepage must be first, because the portal shows it as "Homepage in AI answers"
+- `checks`: `[{ question, aio, gpt, google }]`; each channel is `null` (not checked) or `[status, { nl, en }]` with status `yes`, `no`, `source` or `top`
+
 ## WordPress tools
 
 ### `quasar_guide` — How to use the WordPress tools

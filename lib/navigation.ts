@@ -164,7 +164,7 @@ export const NAV_GROUPS: NavGroup[] = [
         href: "/client-approvals",
         label: "Client approvals",
         hint: "Check AI work before clients see it",
-        description: "Technical fixes, AI answer checks and speed tests that a connected AI app added. Clients see them in their portal only after you approve them.",
+        description: "Technical fixes, monthly reports, AI answer checks and speed tests that a connected AI app added. Clients see them in their portal only after you approve them.",
         icon: BadgeCheck,
       },
       {

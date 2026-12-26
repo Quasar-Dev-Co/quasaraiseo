@@ -1,7 +1,7 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-// Client approvals: improvements, AI answer checks and speed tests that an AI app added through MCP. The client
-// portal shows them only after someone approved them here.
+// Client approvals: improvements, monthly reports, AI answer checks and speed tests that an AI app added through
+// MCP. The client portal shows them only after someone approved them here.
 // Backend: src/modules/portal/portal.approvals.ts (/api/client-approvals, everyone signed in).
 
 function authHeaders(): Record<string, string> {
@@ -52,6 +52,27 @@ export interface FixItem extends Item {
   version: string;
 }
 
+type Channel = ["yes" | "no" | "source" | "top", Text] | null;
+
+/** The figures under Results → AI answers in the client portal. A report of the team can have fewer. */
+export interface AiFigures {
+  now?: number;
+  prev?: number | null;
+  chatgpt?: [number, number] | null;
+  weekly?: Array<{ start: string; value: number | null }> | null;
+  pages?: Array<{ title: string; url?: string | null; now: number; prev?: number | null }> | null;
+  checks?: Array<{ question: string; aio: Channel; gpt: Channel; google: Channel }> | null;
+}
+
+export interface Report { reportDate: string; title: Text; note: Text; ai: AiFigures | null }
+
+export interface ReportItem extends Item {
+  isNew?: boolean;
+  report: Report;
+  pending: Partial<Omit<Report, "reportDate">> | null;
+  version: string;
+}
+
 export interface GeoItem extends Item {
   query: string;
   platform: "chatgpt" | "google_ai" | "perplexity" | "gemini" | "other";
@@ -71,7 +92,7 @@ export interface SpeedItem extends Item {
   checkedAt: string;
 }
 
-export interface Choice { fixes: FixItem[]; geo: GeoItem[]; speed: SpeedItem[] }
+export interface Choice { fixes: FixItem[]; reports: ReportItem[]; geo: GeoItem[]; speed: SpeedItem[] }
 
 export interface Approvals extends Choice {
   waiting: number;
@@ -79,11 +100,12 @@ export interface Approvals extends Choice {
 }
 
 type Answer = { done: number; skipped: number };
-const versions = (c: Choice) => ({ fixes: c.fixes.map(({ id, version }) => ({ id, version })), geo: c.geo.map((g) => g.id), speed: c.speed.map((s) => s.id) });
+const read = (list: Array<{ id: string; version: string }>) => list.map(({ id, version }) => ({ id, version }));
+const versions = (c: Choice) => ({ fixes: read(c.fixes), reports: read(c.reports), geo: c.geo.map((g) => g.id), speed: c.speed.map((s) => s.id) });
 
 export const clientApprovalsApi = {
   list: () => request<Approvals>(),
   approve: (c: Choice) => request<Answer>("/approve", versions(c)),
   reject: (c: Choice) => request<Answer>("/reject", versions(c)),
-  hide: (c: Choice) => request<Answer>("/hide", { fixes: c.fixes.map((f) => f.id), geo: c.geo.map((g) => g.id), speed: c.speed.map((s) => s.id) }),
+  hide: (c: Choice) => request<Answer>("/hide", { fixes: c.fixes.map((f) => f.id), reports: c.reports.map((r) => r.id), geo: c.geo.map((g) => g.id), speed: c.speed.map((s) => s.id) }),
 };
