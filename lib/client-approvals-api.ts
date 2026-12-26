@@ -1,0 +1,81 @@
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+
+// Client approvals: improvements and AI answer checks that an AI app added through MCP. The client
+// portal shows them only after someone approved them here.
+// Backend: src/modules/portal/portal.approvals.ts (/api/client-approvals, everyone signed in).
+
+function authHeaders(): Record<string, string> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("quasar_auth_token") : null;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function request<T>(path = "", body?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}/api/client-approvals${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { message?: string }).message || `Request failed (${res.status})`);
+  return data as T;
+}
+
+export type Text = { nl: string; en?: string } | null;
+
+export interface Fix {
+  category: "indexing" | "content" | "links" | "geo" | "speed";
+  status: "open" | "progress" | "fixed";
+  title: Text;
+  was: Text;
+  now: Text;
+  impact: Text;
+  foundOn: string;
+  fixedOn: string | null;
+}
+
+interface Item {
+  id: string;
+  siteId: string;
+  siteName: string;
+  siteUrl: string;
+  createdAt: string;
+  approvedAt: string | null;
+  approvedBy: string | null;
+}
+
+export interface FixItem extends Item {
+  /** A new draft. Otherwise the client sees `fix` now, and `pending` is the change that waits. */
+  isNew?: boolean;
+  fix: Fix;
+  pending: Partial<Fix> | null;
+  /** Sent back when approving, so a text that changed meanwhile is not approved unread. */
+  version: string;
+}
+
+export interface GeoItem extends Item {
+  query: string;
+  platform: "chatgpt" | "google_ai" | "perplexity" | "gemini" | "other";
+  mentioned: boolean;
+  position: number | null;
+  citedUrl: string | null;
+  answerExcerpt: string | null;
+  checkedAt: string;
+}
+
+export interface Approvals {
+  waiting: number;
+  fixes: FixItem[];
+  geo: GeoItem[];
+  approved: { fixes: FixItem[]; geo: GeoItem[] };
+}
+
+export interface Choice { fixes: FixItem[]; geo: GeoItem[] }
+type Answer = { done: number; skipped: number };
+const versions = (c: Choice) => ({ fixes: c.fixes.map(({ id, version }) => ({ id, version })), geo: c.geo.map((g) => g.id) });
+
+export const clientApprovalsApi = {
+  list: () => request<Approvals>(),
+  approve: (c: Choice) => request<Answer>("/approve", versions(c)),
+  reject: (c: Choice) => request<Answer>("/reject", versions(c)),
+  hide: (c: Choice) => request<Answer>("/hide", { fixes: c.fixes.map((f) => f.id), geo: c.geo.map((g) => g.id) }),
+};

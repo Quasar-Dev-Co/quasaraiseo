@@ -88,7 +88,7 @@ export function DashboardSidebar({ mobileOpen = false, onMobileClose }: { mobile
   const { user, logout } = useAuth();
   const { preferences } = useWorkspace();
   const inbox = useInboxCounts();
-  const counts: Record<string, number> = { "/client-messages": inbox.messages, "/enquiries": inbox.enquiries };
+  const counts: Record<string, number> = { "/client-messages": inbox.messages, "/enquiries": inbox.enquiries, "/client-approvals": inbox.approvals ?? 0 };
 
   const isActive = (href: string) => (href === "/dashboard" ? pathname === "/dashboard" : !!pathname?.startsWith(href));
 

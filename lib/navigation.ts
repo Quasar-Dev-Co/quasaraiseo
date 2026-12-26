@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   BarChart3,
   Building2,
   ClipboardList,
@@ -158,6 +159,13 @@ export const NAV_GROUPS: NavGroup[] = [
         hint: "Send customers their results",
         description: "Send a customer a link to the results of their website. They open it and see everything, without a login.",
         icon: Send,
+      },
+      {
+        href: "/client-approvals",
+        label: "Client approvals",
+        hint: "Check AI work before clients see it",
+        description: "Technical fixes and AI answer checks that a connected AI app added. Clients see them in their portal only after you approve them.",
+        icon: BadgeCheck,
       },
       {
         href: "/enquiries",

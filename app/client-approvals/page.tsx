@@ -1,0 +1,292 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { io } from "socket.io-client";
+import { AlertCircle, ArrowRight, BadgeCheck, Check, EyeOff, Info, Loader2, Trash2, X } from "lucide-react";
+
+import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { RequireAuth } from "@/components/auth/require-auth";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
+} from "@/components/ui/shadcn-alert-dialog";
+import { clientApprovalsApi, type Approvals, type Choice, type Fix, type FixItem, type GeoItem, type Text } from "@/lib/client-approvals-api";
+import { authToken, realtimeUrl } from "@/lib/client-messages-api";
+
+// What a connected AI app added for clients (technical fixes and AI answer checks) waits here until
+// someone approves it. Live (Socket.IO /team): new items and choices of colleagues show by themselves.
+
+const card = "rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/50";
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
+const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+const CATEGORY: Record<Fix["category"], string> = { indexing: "Indexing", content: "Content", links: "Links", geo: "AI answers", speed: "Speed" };
+const STATUS: Record<Fix["status"], string> = { open: "Open", progress: "In progress", fixed: "Fixed" };
+const PLATFORM: Record<GeoItem["platform"], string> = { chatgpt: "ChatGPT", google_ai: "Google AI", perplexity: "Perplexity", gemini: "Gemini", other: "Other" };
+const FIELDS: Array<[keyof Fix, string]> = [["title", "Title"], ["category", "Topic"], ["status", "Status"], ["impact", "Why it matters"], ["was", "Before"], ["now", "After"], ["foundOn", "Found on"], ["fixedOn", "Fixed on"]];
+
+type Ask = { title: string; text: string; choice: Choice };
+type Act = (kind: "approve" | "reject" | "hide", choice: Choice) => void;
+
+const Badge = ({ children, good }: { children: ReactNode; good?: boolean }) => (
+  <span className={`rounded-md px-1.5 py-0.5 text-xs font-medium ${good ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300" : "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300"}`}>{children}</span>
+);
+
+/** Dutch as the client reads it, and the English version when there is one. */
+function Both({ value }: { value: Text }) {
+  if (!value) return <span className="text-slate-500">Empty</span>;
+  return (
+    <span className="whitespace-pre-line break-words">
+      {value.nl}
+      {value.en && <span className="mt-0.5 block text-slate-500 dark:text-slate-400"><span className="text-xs font-semibold">EN</span> {value.en}</span>}
+    </span>
+  );
+}
+
+function fieldValue(key: keyof Fix, fix: Partial<Fix>): ReactNode {
+  if (key === "category") return fix.category ? CATEGORY[fix.category] : "Empty";
+  if (key === "status") return fix.status ? STATUS[fix.status] : "Empty";
+  if (key === "foundOn" || key === "fixedOn") return fix[key] ? date(fix[key]) : "Empty";
+  return <Both value={fix[key] ?? null} />;
+}
+
+function FixRow({ item, buttons }: { item: FixItem; buttons: ReactNode }) {
+  const { fix, pending } = item;
+  const changed = pending ? FIELDS.filter(([key]) => key in pending) : [];
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-200">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-slate-950 dark:text-white">{fix.title?.nl}</span>
+          <Badge>{pending ? "Change" : "Technical fix"}</Badge>
+          {!pending && <><Badge>{CATEGORY[fix.category]}</Badge><Badge good={fix.status === "fixed"}>{STATUS[fix.status]}</Badge></>}
+        </p>
+        {pending ? (
+          <dl className="mt-2 space-y-2">
+            {changed.map(([key, label]) => (
+              <div key={key}>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
+                <dd className="mt-0.5 grid items-start gap-2 sm:grid-cols-[1fr_auto_1fr]">
+                  <span className="text-slate-500 dark:text-slate-400">{fieldValue(key, fix)}</span>
+                  <ArrowRight className="mt-0.5 size-4 rotate-90 text-slate-400 sm:rotate-0" aria-label="becomes" />
+                  <span>{fieldValue(key, pending)}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <>
+            {fix.title?.en && <p className="mt-0.5 text-slate-500 dark:text-slate-400"><span className="text-xs font-semibold">EN</span> {fix.title.en}</p>}
+            <dl className="mt-2 space-y-2">
+              {([["impact", "Why it matters"], ["was", "Before"], ["now", "After"]] as const).map(([key, label]) => fix[key] && (
+                <div key={key}><dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt><dd className="mt-0.5"><Both value={fix[key]} /></dd></div>
+              ))}
+            </dl>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Found {date(fix.foundOn)}{fix.fixedOn && ` · Fixed ${date(fix.fixedOn)}`}{item.approvedBy && ` · Approved by ${item.approvedBy}`}</p>
+          </>
+        )}
+      </div>
+      {buttons}
+    </li>
+  );
+}
+
+function GeoRow({ item, buttons }: { item: GeoItem; buttons: ReactNode }) {
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-200">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-slate-950 dark:text-white">“{item.query}”</span>
+          <Badge>{PLATFORM[item.platform]}</Badge>
+          <Badge good={item.mentioned}>{item.mentioned ? `Mentioned${item.position ? `, place ${item.position}` : ""}` : "Not mentioned"}</Badge>
+        </p>
+        {item.answerExcerpt && <p className="mt-2 max-w-3xl whitespace-pre-line break-words rounded-lg bg-slate-50 px-3 py-2 dark:bg-white/5">{item.answerExcerpt}</p>}
+        <p className="mt-1.5 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>Checked {date(item.checkedAt)}{item.approvedBy && ` · Approved by ${item.approvedBy}`}</span>
+          {item.citedUrl && /^https?:\/\//i.test(item.citedUrl) && <a href={item.citedUrl} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">{item.citedUrl}</a>}
+        </p>
+      </div>
+      {buttons}
+    </li>
+  );
+}
+
+function SiteGroup({ group, waiting, busy, act, ask }: { group: { id: string; name: string; url: string } & Choice; waiting: boolean; busy: boolean; act: Act; ask: (a: Ask) => void }) {
+  const total = group.fixes.length + group.geo.length;
+  const reject = (choice: Choice, name: string) => {
+    const change = choice.fixes.length === 1 && !choice.geo.length && Boolean(choice.fixes[0].pending);
+    ask({
+      title: change ? "Reject this change?" : `Reject ${name}?`,
+      text: change ? "The change is dropped. The client keeps seeing the current version." : "New items are deleted, and proposed changes are dropped. The client never sees them. This cannot be undone here.",
+      choice,
+    });
+  };
+  const buttons = (choice: Choice, name: string) => (
+    <div className="flex shrink-0 flex-wrap items-center gap-2">
+      {waiting ? (
+        <>
+          <Button type="button" size="lg" disabled={busy} onClick={() => act("approve", choice)} aria-label={`Approve ${name}`}><Check /> Approve</Button>
+          <Button type="button" size="lg" variant="outline" disabled={busy} onClick={() => reject(choice, "this item")} aria-label={`Reject ${name}`}><X /> Reject</Button>
+        </>
+      ) : (
+        <Button type="button" size="lg" variant="outline" disabled={busy} onClick={() => act("hide", choice)} aria-label={`Hide ${name} from the client`}><EyeOff /> Hide from client</Button>
+      )}
+    </div>
+  );
+  return (
+    <section className={card} aria-label={group.name}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-slate-950 dark:text-white">{group.name}</h2>
+          <p className="text-[13px] text-slate-600 dark:text-slate-400">
+            {[group.fixes.length && many(group.fixes.length, "technical fix", "technical fixes"), group.geo.length && many(group.geo.length, "AI answer check")].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        {waiting && total > 1 && (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="lg" variant="outline" disabled={busy} onClick={() => act("approve", group)}><Check /> Approve all {total}</Button>
+            <Button type="button" size="lg" variant="ghost" disabled={busy} onClick={() => reject(group, `all ${total} items of ${group.name}`)}><X /> Reject all</Button>
+          </div>
+        )}
+      </header>
+      <ul className="divide-y divide-slate-100 dark:divide-white/5">
+        {group.fixes.map((f) => <FixRow key={f.id} item={f} buttons={buttons({ fixes: [f], geo: [] }, f.fix.title?.nl ?? "this fix")} />)}
+        {group.geo.map((g) => <GeoRow key={g.id} item={g} buttons={buttons({ fixes: [], geo: [g] }, `the check “${g.query}”`)} />)}
+      </ul>
+    </section>
+  );
+}
+
+function ClientApprovals() {
+  const [data, setData] = useState<Approvals | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<"waiting" | "approved">("waiting");
+  const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState(false);
+  const [asking, setAsking] = useState<Ask | null>(null);
+
+  // Several changes can come in quickly: only the newest answer may change the list.
+  const asked = useRef(0);
+  const load = useCallback(async () => {
+    const turn = ++asked.current;
+    try {
+      const next = await clientApprovalsApi.list();
+      if (turn === asked.current) { setData(next); setError(null); }
+    } catch (e) {
+      if (turn === asked.current) setError(messageOf(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request
+    load();
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    const token = authToken();
+    const socket = token ? io(`${realtimeUrl()}/team`, { auth: { token }, transports: ["websocket", "polling"] }) : null;
+    socket?.on("connect", () => { setLive(true); load(); });
+    socket?.on("disconnect", () => setLive(false));
+    socket?.on("approval", load);
+    return () => { document.removeEventListener("visibilitychange", onVisible); socket?.close(); };
+  }, [load]);
+
+  const act: Act = async (kind, choice) => {
+    setBusy(true);
+    setNotice(null);
+    let failed: string | null = null;
+    try {
+      const { skipped } = await clientApprovalsApi[kind](choice);
+      if (skipped) setNotice(`${many(skipped, "item was", "items were")} changed or handled by someone else meanwhile. Check the list again.`);
+    } catch (e) {
+      failed = messageOf(e);
+    }
+    await load();
+    if (failed) setError(failed);
+    setBusy(false);
+  };
+
+  const shown = tab === "waiting" ? data : data?.approved;
+  const groups = useMemo(() => {
+    const bySite = new Map<string, { id: string; name: string; url: string } & Choice>();
+    const of = (i: FixItem | GeoItem) => {
+      if (!bySite.has(i.siteId)) bySite.set(i.siteId, { id: i.siteId, name: i.siteName, url: i.siteUrl, fixes: [], geo: [] });
+      return bySite.get(i.siteId)!;
+    };
+    shown?.fixes.forEach((f) => of(f).fixes.push(f));
+    shown?.geo.forEach((g) => of(g).geo.push(g));
+    return [...bySite.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [shown]);
+
+  return (
+    <>
+      <PageHeader />
+
+      {error && (
+        <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-200">
+          <AlertCircle className="size-4 shrink-0" /> {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
+          <Info className="size-4 shrink-0" /> {notice}
+        </p>
+      )}
+
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <div role="tablist" aria-label="Show" className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-slate-900/50">
+          {([["waiting", "Waiting", data?.waiting], ["approved", "Visible to clients", undefined]] as const).map(([id, label, count]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${tab === id ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"}`}>
+              {label} {count !== undefined && <span className="tabular-nums opacity-70">{count}</span>}
+            </button>
+          ))}
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400">
+          <span className={`size-2 rounded-full ${live ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`} /> {live ? "Live" : "Connecting…"}
+        </span>
+      </div>
+
+      {!data ? (
+        !error && <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400"><Loader2 className="size-4 animate-spin" /> Loading…</p>
+      ) : groups.length === 0 ? (
+        <div className={`${card} px-5 py-10 text-center`}>
+          <BadgeCheck className="mx-auto size-7 text-slate-400" />
+          <p className="mt-2 text-sm font-medium text-slate-900 dark:text-white">{tab === "waiting" ? "Nothing waits for approval" : "Nothing from an AI app is visible yet"}</p>
+          <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600 dark:text-slate-400">When a connected AI app adds a technical fix or an AI answer check for a client, it shows up here first.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {groups.map((g) => <SiteGroup key={g.id} group={g} waiting={tab === "waiting"} busy={busy} act={act} ask={setAsking} />)}
+        </div>
+      )}
+
+      <AlertDialog open={asking !== null} onOpenChange={(open) => { if (!open) setAsking(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive"><Trash2 /></AlertDialogMedia>
+            <AlertDialogTitle>{asking?.title}</AlertDialogTitle>
+            <AlertDialogDescription>{asking?.text}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => { const choice = asking?.choice; setAsking(null); if (choice) act("reject", choice); }}>Reject</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+export default function ClientApprovalsPage() {
+  return (
+    <RequireAuth>
+      <DashboardLayout>
+        <ClientApprovals />
+      </DashboardLayout>
+    </RequireAuth>
+  );
+}

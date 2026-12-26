@@ -6,11 +6,11 @@ import type { Socket } from "socket.io-client";
 import { useAuth } from "@/hooks/use-auth";
 import { authToken, clientMessagesApi, realtimeUrl } from "@/lib/client-messages-api";
 
-// The numbers in the menu next to Enquiries and Client messages, on every page. Live: the backend
-// says that something changed (Socket.IO /team), then both numbers are counted again. One
+// The numbers in the menu next to Client approvals, Enquiries and Client messages, on every page.
+// Live: the backend says that something changed (Socket.IO /team), then they are counted again. One
 // connection for the whole visit: this sits above the pages, so it stays open between them.
 
-interface InboxCounts { messages: number; enquiries: number }
+interface InboxCounts { messages: number; enquiries: number; approvals?: number }
 const NONE: InboxCounts = { messages: 0, enquiries: 0 };
 const InboxCountsContext = createContext<InboxCounts>(NONE);
 
@@ -44,6 +44,7 @@ export function InboxCountsProvider({ children }: { children: ReactNode }) {
       socket.on("connect", soon);
       socket.on("thread", soon);
       socket.on("enquiry", soon);
+      socket.on("approval", soon);
     }).catch(() => undefined);
     return () => {
       closed = true;

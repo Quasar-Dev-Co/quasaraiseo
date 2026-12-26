@@ -15,7 +15,7 @@ export const ACCESS_LABEL: Record<McpAccessLevel, string> = {
 
 export const ACCESS_TEXT: Record<McpAccessLevel, string> = {
   read: "Analytics, team activity, schedules and the WordPress sites, read only.",
-  manage: "Everything in Read only, plus edit posts, SEO fields, menus, media and settings on the WordPress sites.",
+  manage: "Everything in Read only, plus edit posts, SEO fields, menus, media and settings on the WordPress sites, manage team tasks, and add drafts for clients that you approve first.",
   full: "Everything, plus read and change the whole database, the stored files, and run commands on the server.",
 };
 

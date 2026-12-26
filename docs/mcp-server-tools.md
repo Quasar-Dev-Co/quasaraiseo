@@ -1,9 +1,9 @@
 # Quasar MCP server — tools reference
 
-Generated from `quasar-ai-seo-backend/src/modules/admin-mcp/` (mcp-tools.ts, mcp-wordpress-tools.ts). The same descriptions are sent to the agent in `tools/list`; regenerate this file when they change.
+Generated from `quasar-ai-seo-backend/src/modules/admin-mcp/` (mcp-tools.ts, mcp-client-tools.ts, mcp-wordpress-tools.ts). The same descriptions are sent to the agent in `tools/list`; regenerate this file when they change.
 
 - Endpoint: `POST https://api.seo.quasarasoft.com/mcp` (Streamable HTTP, JSON-RPC). Key in `Authorization: Bearer qmcp_…` or `?key=`.
-- Keys are created by an admin in Quasar → Settings → MCP access. **Read only** keys see the read tools; **Read + change WordPress sites** keys see all tools.
+- Keys are created by an admin in Quasar → Settings → MCP access. **Read only** keys see the read tools; **Read + change WordPress sites** keys also see the WordPress tools that change sites. Calls with these keys are not tracked, so tools marked "tracked connections only" are not for them; those need a connection from Quasar → MCP for Clients Portal.
 - WordPress tools need the Quasar AI SEO plugin on the site (2.2.0+ for paragraph edits, menus, setup, media editing, plugins and backups; 2.2.2+ so SEO fields reach custom-designed pages and edits work in posts with embeds, styles or scripts).
 - Changes to posts made through these tools appear in Quasar → MCP Chat → History, with Undo.
 
@@ -152,7 +152,7 @@ Parameters:
 ### `list_tasks` — SEO tasks
 Read-only.
 
-SEO tasks with assignee, status, priority, website and due date. Most recently updated first.
+SEO tasks of the team (Quasar → Tasks) with id, assignee, status, priority, website and due date. Most recently updated first. Use the id with update_task and add_task_comment.
 
 Parameters:
 - `status` — one of `todo`, `in_progress`, `review`, `done`
@@ -167,6 +167,44 @@ MCP Chat threads per website (keyword research and content plans): who owns each
 Parameters:
 - `website` — Part of the website name or URL.
 - `limit` — Most rows to return. Default 50, max 200.
+
+## Tasks and client portal tools
+
+"Tracked connections only" means: connections from Quasar → MCP for Clients Portal with Read + change or Full system access. Every write is in the Tracker with Undo.
+
+What these tools add for the client portal is a draft. The client sees it after someone approved it in Quasar → Client approvals.
+
+### `create_task` — Create a task
+Changes data. Tracked connections only.
+
+Parameters: `title` (required), `website`, `description`, `assignee_email`, `priority` (`low`, `medium`, `high`, `urgent`), `due_date` (YYYY-MM-DD), `status` (`todo`, `in_progress`, `review`, `done`). Returns the task with its id. Clients do not see tasks.
+
+### `update_task` — Change a task
+Changes data. Tracked connections only.
+
+Parameters: `task_id` (required, from `list_tasks`), and any of `status`, `title`, `description`, `assignee_email`, `priority`, `due_date`. An empty assignee or due date clears it.
+
+### `add_task_comment` — Comment on a task
+Changes data. Tracked connections only. Parameters: `task_id`, `body` (both required).
+
+### `list_fixes` — Improvements in the client portal
+Read-only. Parameters: `site` (required), `status` (`open`, `progress`, `fixed`). Includes drafts; `client_sees` says what the client sees.
+
+### `create_fix` — Add an improvement for a client
+Changes data (draft). Tracked connections only.
+
+Parameters: `site`, `title` (both required), `description`, `before`, `after` in Dutch, each with an optional `_en` version, `category` (`indexing`, `content`, `links`, `geo`, `speed`), `status`, `found_on`, `fixed_on`.
+
+### `update_fix` — Change an improvement for a client
+Changes data (draft). Tracked connections only. Parameters: `fix_id` (required) and any field of `create_fix`. When the client already sees the improvement, the old version stays visible until the change is approved.
+
+### `geo_add_results` — Add AI answer checks (GEO)
+Changes data (draft). Tracked connections only.
+
+Parameters: `site` (required), `brand_name`, `results` (required, 1 to 200): `query`, `platform` (`chatgpt`, `google_ai`, `perplexity`, `gemini`, `other`), `mentioned`, and optional `position`, `cited_url`, `answer_excerpt`, `checked_at`. Returns the count and ids.
+
+### `geo_report` — AI answers report (GEO)
+Read-only. Parameters: `site` (required), `days` (default 30), `approval` (`all`, `approved`, `draft`). Returns checks, mentions and mention rate in total and per platform, top questions, latest checks, and `client_sees` with the approved numbers only.
 
 ## WordPress tools
 
@@ -584,6 +622,7 @@ Parameters:
 - `site` (required) — WordPress site address, e.g. "https://quasarliving.com" or just "quasarliving.com". Use one of the wordpressSites from list_websites or wp_list_sites.
 - `url` (required)
 - `use_ai`
+- `save` — true keeps the audit in Quasar → Site Audit → History. Tracked connections with Read + change or Full system access only.
 
 ### `seo_get_page_schema` — Read a page's structured data
 Read-only.
