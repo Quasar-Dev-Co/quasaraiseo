@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -51,6 +52,28 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
   );
 }
 
+/** Where the menu was scrolled to when the last page closed. */
+let menuScrollTop = 0;
+
+/** The scrolling part of the menu. Every page has its own sidebar, so a new page puts the menu back where it was. */
+function MenuScroll({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    el.scrollTop = menuScrollTop;
+    return () => {
+      // Hidden (the desktop menu on a phone) always reads 0: keep the other menu's position.
+      if (el.clientHeight > 0) menuScrollTop = el.scrollTop;
+    };
+  }, []);
+  return (
+    <nav ref={ref} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
+      {children}
+    </nav>
+  );
+}
+
 export function DashboardSidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: boolean; onMobileClose?: () => void }) {
   const pathname = usePathname();
   const dispatch = useDispatch();
@@ -82,7 +105,7 @@ export function DashboardSidebar({ mobileOpen = false, onMobileClose }: { mobile
         </span>
       </Link>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
+      <MenuScroll>
         {NAV_GROUPS.map((group) => {
           const items = group.items.filter((item) => (!item.beta || preferences.betaFeatures) && (!item.superOnly || user?.role === "super"));
           if (items.length === 0) return null;
@@ -99,7 +122,7 @@ export function DashboardSidebar({ mobileOpen = false, onMobileClose }: { mobile
             </div>
           );
         })}
-      </nav>
+      </MenuScroll>
 
       <div className="shrink-0 border-t border-slate-200 p-3 dark:border-white/10">
         <NavLink item={SETTINGS_ITEM} active={isActive(SETTINGS_ITEM.href)} onNavigate={close} />
