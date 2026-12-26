@@ -218,6 +218,9 @@ Read-only. Parameters: `site` (required), `days` (default 30), `approval` (`all`
 ### `portal_report_list` — Monthly reports of a client
 Read-only. Parameters: `site` (required). Date, title, `has_ai_figures`, `has_pdf` and `client_sees` per report, newest first, including drafts.
 
+### `ai_answers_report` — Measure how often AI answers show a client
+Read-only, and only on connections from MCP for Clients Portal. Parameters: `site` (required), `report_date` (default the last day Search Console has measured). Returns `ai` ready for `portal_report_upsert`: `now`, `prev`, `weekly` (whole weeks, up to 26), `pages` (homepage first) and `chatgpt` when Analytics is connected, plus `report_date`, `source_note` in Dutch and English, `suggested_goals` (a quarter above what was measured, only for goals the client does not have yet) and `not_measured`. The numbers are the AI Overviews and AI Mode impressions of the Search Console API (`scope: "generativeAi"`, data from 18 May 2026). Backend `modules/portal/portal.ai.ts`. When the user says "add GEO", the guide lets the agent complete the whole report with it without asking for numbers.
+
 ### `portal_report_get` — Read a monthly report of a client
 Read-only. Parameters: `site` (required), `report_date` (default the newest). Returns `title`, `note` and `ai` in the form `portal_report_upsert` takes, plus `client_sees` and `waiting_change`. On connections from MCP for Clients Portal also `goals` (what the client sees now), `waiting_goals` and `missing` (what a complete AI answers page still lacks).
 
@@ -233,7 +236,7 @@ Parameters: `site`, `report_date`, `title` (required), `note`, and `ai` (require
 - `pages`: `[{ title, url, now, prev }]`; the homepage must be first, because the portal shows it as "Homepage in AI answers"
 - `checks`: `[{ question, aio, gpt, google }]`; each channel is `null` (not checked) or `[status, { nl, en }]` with status `yes`, `no`, `source` or `top`
 
-Next to `ai`: `goals` (`ai`, `impr`, `clicks`), the monthly goals of the client as the user gave them. They wait with the report and replace the current goals when it is approved.
+Next to `ai`: `goals` (`ai`, `impr`, `clicks`), the monthly goals of the client as the user gave them, or `suggested_goals` of `ai_answers_report`. They wait with the report and replace the current goals when it is approved.
 
 ## WordPress tools
 
