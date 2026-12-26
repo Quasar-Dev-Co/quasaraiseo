@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, Globe, Inbox, Loader2, Mail, RotateCcw, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { io } from "socket.io-client";
+import { AlertCircle, Bell, Check, Globe, Inbox, Loader2, Mail, RotateCcw, Trash2 } from "lucide-react";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -11,10 +12,12 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
 } from "@/components/ui/shadcn-alert-dialog";
+import { authToken, realtimeUrl } from "@/lib/client-messages-api";
 import { enquiriesApi, type Enquiry } from "@/lib/enquiries-api";
 
 // People who opened the client portal without a link and left their details. They are also
-// emailed to our own mailbox; here the whole team can see them and mark them done.
+// emailed to our own mailbox; here the whole team can see them and mark them done. The list is
+// live (Socket.IO /team): new enquiries and changes by colleagues show up by themselves.
 
 const card = "rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/50";
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -107,18 +110,55 @@ function Enquiries() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("new");
 
+  const [live, setLive] = useState(false);
+  const [alerts, setAlerts] = useState<NotificationPermission | "none">("none");
+
+  // Several changes can come in quickly: only the newest answer may change the list.
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const turn = ++asked.current;
     try {
-      setEnquiries((await enquiriesApi.list()).enquiries);
-      setError(null);
+      const { enquiries: list } = await enquiriesApi.list();
+      if (turn === asked.current) {
+        setEnquiries(list);
+        setError(null);
+      }
+      return list;
     } catch (e) {
-      setError(messageOf(e));
+      if (turn === asked.current) setError(messageOf(e));
+      return null;
     }
   }, []);
+  const refresh = useCallback(async () => { await load(); }, [load]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the request
     load();
+    if ("Notification" in window) setAlerts(Notification.permission);
+    // Back on this tab (or the laptop woke up): make sure nothing was missed.
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  // Live updates.
+  useEffect(() => {
+    const token = authToken();
+    if (!token) return undefined;
+    const socket = io(`${realtimeUrl()}/team`, { auth: { token }, transports: ["websocket", "polling"] });
+    // Also after the internet came back: fetch what came in meanwhile.
+    socket.on("connect", () => { setLive(true); load(); });
+    socket.on("disconnect", () => setLive(false));
+    socket.on("enquiry", async (event: { id: string; kind: "new" | "status" | "deleted" }) => {
+      const list = await load();
+      if (event.kind !== "new") return;
+      const e = list?.find((x) => x.id === event.id);
+      // A desktop alert when this page is not in front of you.
+      if (!e || (!document.hidden && document.hasFocus()) || !("Notification" in window) || Notification.permission !== "granted") return;
+      const n = new Notification(`New enquiry: ${e.name || e.email}`, { body: (e.message || e.website || e.email).slice(0, 200), tag: `enquiry-${e.id}`, icon: "/icon-192.png" });
+      n.onclick = () => { window.focus(); setTab("new"); n.close(); };
+    });
+    return () => { socket.close(); };
   }, [load]);
 
   const count = (id: Tab) => enquiries?.filter((e) => id === "all" || e.status === id).length ?? 0;
@@ -133,6 +173,18 @@ function Enquiries() {
           <AlertCircle className="size-4 shrink-0" /> {error}
         </p>
       )}
+
+      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-400">
+        <span className="inline-flex items-center gap-1.5">
+          <span className={`size-2 rounded-full ${live ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`} /> {live ? "Live" : "Connecting…"}
+        </span>
+        {alerts === "default" && (
+          <button type="button" onClick={async () => setAlerts(await Notification.requestPermission())} className="inline-flex items-center gap-1 font-medium text-brand-800 hover:underline dark:text-brand-200">
+            <Bell className="size-4" /> Turn on desktop alerts
+          </button>
+        )}
+        {alerts === "granted" && <span className="inline-flex items-center gap-1"><Bell className="size-4" /> Desktop alerts on</span>}
+      </div>
 
       <div role="tablist" aria-label="Show" className="mb-4 inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-slate-900/50">
         {TABS.map((t) => (
@@ -159,7 +211,7 @@ function Enquiries() {
         </div>
       ) : (
         <ul className={`${card} divide-y divide-slate-100 dark:divide-white/5`}>
-          {shown.map((e) => <EnquiryRow key={e.id} enquiry={e} onError={setError} onDone={load} />)}
+          {shown.map((e) => <EnquiryRow key={e.id} enquiry={e} onError={setError} onDone={refresh} />)}
         </ul>
       )}
     </>
