@@ -67,5 +67,7 @@ export const clientMessagesApi = {
   read: (id: string) => request<{ ok: true }>(`/${encodeURIComponent(id)}/read`, "POST"),
   send: (id: string, text: string) => request<{ id: string }>(`/${encodeURIComponent(id)}/messages`, "POST", { text }),
   setStatus: (id: string, status: ThreadStatus) => request<{ ok: true }>(`/${encodeURIComponent(id)}`, "PATCH", { status }),
+  /** Deletes the conversation with all its messages, also for the customer. */
+  remove: (id: string) => request<{ ok: true }>(`/${encodeURIComponent(id)}`, "DELETE"),
   start: (siteId: string, title: string, text: string) => request<{ id: string }>("", "POST", { siteId, title, text }),
 };

@@ -3,13 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
-  AlertCircle, ArrowLeft, Bell, Check, CheckCheck, Globe, Loader2, MessagesSquare, Plus, RotateCcw, Search, Send, Smartphone, X,
+  AlertCircle, ArrowLeft, Bell, Check, CheckCheck, Globe, Loader2, MessagesSquare, Plus, RotateCcw, Search, Send, Smartphone, Trash2, X,
 } from "lucide-react";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
+} from "@/components/ui/shadcn-alert-dialog";
 import {
   authToken, clientMessagesApi, realtimeUrl,
   type ClientThread, type PortalSiteOption, type ThreadDetail, type ThreadStatus,
@@ -67,13 +71,14 @@ function TypingDots({ text }: { text: string }) {
 
 // ─── One conversation ───
 
-function Conversation({ id, typing, onTyping, onChanged, onBack }: {
-  id: string; typing: Typing; onTyping: (threadId: string) => void; onChanged: () => void; onBack: () => void;
+function Conversation({ id, typing, onTyping, onChanged, onDeleted, onBack }: {
+  id: string; typing: Typing; onTyping: (threadId: string) => void; onChanged: () => void; onDeleted: () => void; onBack: () => void;
 }) {
   const [detail, setDetail] = useState<ThreadDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -143,6 +148,18 @@ function Conversation({ id, typing, onTyping, onChanged, onBack }: {
     }
   };
 
+  const remove = async () => {
+    setAsking(false);
+    setBusy(true);
+    try {
+      await clientMessagesApi.remove(id);
+      onDeleted();
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
+    }
+  };
+
   if (!detail) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-sm text-slate-600 dark:text-slate-400">
@@ -183,7 +200,23 @@ function Conversation({ id, typing, onTyping, onChanged, onBack }: {
           ) : (
             <Button type="button" variant="outline" disabled={busy} onClick={() => setStatus("done")}><Check /> Mark as done</Button>
           )}
+          <Button type="button" variant="destructive" disabled={busy} onClick={() => setAsking(true)}><Trash2 /> Delete</Button>
         </div>
+        <AlertDialog open={asking} onOpenChange={setAsking}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogMedia className="bg-destructive/10 text-destructive"><Trash2 /></AlertDialogMedia>
+              <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
+              <AlertDialogDescription>
+                “{thread.title}” and {messages.length === 1 ? "its message" : `all ${messages.length} messages`} are deleted for the team and for the customer. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={remove}>Delete</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </header>
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
@@ -317,6 +350,11 @@ function ClientMessages() {
     socket.on("disconnect", () => setLive(false));
     socket.on("thread", async (event: { threadId: string; kind: string }) => {
       const list = await load();
+      if (event.kind === "deleted") {
+        // Deleted here or by a colleague: close it when it is open.
+        setSelected((cur) => (cur === event.threadId ? null : cur));
+        return;
+      }
       window.dispatchEvent(new CustomEvent("client-thread-changed", { detail: event.threadId }));
       if (event.kind !== "message" && event.kind !== "new") return;
       const t = list?.find((x) => x.id === event.threadId);
@@ -431,7 +469,7 @@ function ClientMessages() {
           {composing ? (
             <Compose sites={sites} onCancel={() => setComposing(false)} onSent={(id) => { setComposing(false); setSelected(id); load(); }} />
           ) : selected ? (
-            <Conversation key={selected} id={selected} typing={typing} onTyping={sendTyping} onChanged={refresh} onBack={() => setSelected(null)} />
+            <Conversation key={selected} id={selected} typing={typing} onTyping={sendTyping} onChanged={refresh} onDeleted={() => { setSelected(null); refresh(); }} onBack={() => setSelected(null)} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-sm text-slate-600 dark:text-slate-400">
               <MessagesSquare className="size-8 text-slate-300 dark:text-slate-600" />
