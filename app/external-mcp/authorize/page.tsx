@@ -66,8 +66,8 @@ function Allow() {
       <Shell>
         <span className="flex size-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"><Check className="size-5" /></span>
         <h1 className="mt-3 text-lg font-semibold text-slate-950 dark:text-white">{done === "allowed" ? `${req?.appName} is connected` : "The app was not allowed"}</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">You can go back to {req?.appName ?? "the app"}. {done === "allowed" && "Everything it does shows in External MCP → Tracker."}</p>
-        <Button className="mt-5" size="lg" variant="outline" render={<Link href="/external-mcp" />} nativeButton={false}>Open External MCP</Button>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">You can go back to {req?.appName ?? "the app"}. {done === "allowed" && "Everything it does shows in MCP for Clients Portal → Tracker."}</p>
+        <Button className="mt-5" size="lg" variant="outline" render={<Link href="/external-mcp" />} nativeButton={false}>Open MCP for Clients Portal</Button>
       </Shell>
     );
   }

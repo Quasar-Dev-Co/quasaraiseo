@@ -631,7 +631,7 @@ function ExternalMcp() {
     return (
       <div className={`${card} mx-auto mt-10 max-w-md p-8 text-center`}>
         <ShieldAlert className="mx-auto size-8 text-slate-400" />
-        <p className="mt-3 font-semibold text-slate-950 dark:text-white">Only the admin can open External MCP</p>
+        <p className="mt-3 font-semibold text-slate-950 dark:text-white">Only the admin can open MCP for Clients Portal</p>
         <p className="mt-1 text-sm text-slate-500">Connected AI apps can change the whole system, so this page is for the admin.</p>
       </div>
     );
