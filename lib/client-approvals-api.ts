@@ -1,6 +1,6 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-// Client approvals: improvements and AI answer checks that an AI app added through MCP. The client
+// Client approvals: improvements, AI answer checks and speed tests that an AI app added through MCP. The client
 // portal shows them only after someone approved them here.
 // Backend: src/modules/portal/portal.approvals.ts (/api/client-approvals, everyone signed in).
 
@@ -62,20 +62,28 @@ export interface GeoItem extends Item {
   checkedAt: string;
 }
 
-export interface Approvals {
-  waiting: number;
-  fixes: FixItem[];
-  geo: GeoItem[];
-  approved: { fixes: FixItem[]; geo: GeoItem[] };
+/** One test of the homepage on a mobile phone by Google PageSpeed. */
+export interface SpeedItem extends Item {
+  score: number;
+  lcpMs: number;
+  tbtMs: number;
+  cls: number;
+  checkedAt: string;
 }
 
-export interface Choice { fixes: FixItem[]; geo: GeoItem[] }
+export interface Choice { fixes: FixItem[]; geo: GeoItem[]; speed: SpeedItem[] }
+
+export interface Approvals extends Choice {
+  waiting: number;
+  approved: Choice;
+}
+
 type Answer = { done: number; skipped: number };
-const versions = (c: Choice) => ({ fixes: c.fixes.map(({ id, version }) => ({ id, version })), geo: c.geo.map((g) => g.id) });
+const versions = (c: Choice) => ({ fixes: c.fixes.map(({ id, version }) => ({ id, version })), geo: c.geo.map((g) => g.id), speed: c.speed.map((s) => s.id) });
 
 export const clientApprovalsApi = {
   list: () => request<Approvals>(),
   approve: (c: Choice) => request<Answer>("/approve", versions(c)),
   reject: (c: Choice) => request<Answer>("/reject", versions(c)),
-  hide: (c: Choice) => request<Answer>("/hide", { fixes: c.fixes.map((f) => f.id), geo: c.geo.map((g) => g.id) }),
+  hide: (c: Choice) => request<Answer>("/hide", { fixes: c.fixes.map((f) => f.id), geo: c.geo.map((g) => g.id), speed: c.speed.map((s) => s.id) }),
 };

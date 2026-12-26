@@ -198,6 +198,15 @@ Parameters: `site`, `title` (both required), `description`, `before`, `after` in
 ### `update_fix` — Change an improvement for a client
 Changes data (draft). Tracked connections only. Parameters: `fix_id` (required) and any field of `create_fix`. When the client already sees the improvement, the old version stays visible until the change is approved.
 
+### `delete_fix` — Remove a draft improvement
+Deletes data. Tracked connections only. Parameters: `fix_id` (required). Only drafts are removed; for an improvement the client already sees it only drops a waiting change.
+
+### `measure_speed` — Measure website speed
+Changes data (draft). Tracked connections only. Parameters: `site` (required). Google PageSpeed tests the homepage on a mobile phone (up to a minute); the result is a draft for "Website speed" in the client portal. The numbers always come from Google. Needs a free key in `GOOGLE_PAGESPEED_API_KEY` on the backend.
+
+### `speed_report` — Website speed tests
+Read-only. Parameters: `site` (required). The saved tests, newest first, including drafts.
+
 ### `geo_add_results` — Add AI answer checks (GEO)
 Changes data (draft). Tracked connections only.
 
