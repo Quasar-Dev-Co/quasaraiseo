@@ -241,7 +241,7 @@ function ClientLinks() {
         </div>
         <p className="mt-3 text-[13px] text-slate-600 dark:text-slate-400">
           {canSend
-            ? "The customer sees only this website, and can ask questions and approve articles. Anyone who has the link can open it."
+            ? "The customer sees this website, and every other website that has a working link for the same email address. They can ask questions and approve articles. Anyone who has the link can open it."
             : "Emailing is off: the client portal is not online yet, or email is not set up. You can still create and copy links."}
         </p>
 
