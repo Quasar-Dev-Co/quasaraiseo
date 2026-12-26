@@ -63,6 +63,8 @@ export interface PortalSiteOption { id: string; name: string; url: string }
 
 export const clientMessagesApi = {
   list: () => request<{ threads: ClientThread[]; sites: PortalSiteOption[] }>(),
+  /** For the menu: unread customer messages, and enquiries not marked done. */
+  counts: () => request<{ messages: number; enquiries: number }>("/counts"),
   get: (id: string) => request<ThreadDetail>(`/${encodeURIComponent(id)}`),
   read: (id: string) => request<{ ok: true }>(`/${encodeURIComponent(id)}/read`, "POST"),
   send: (id: string, text: string) => request<{ id: string }>(`/${encodeURIComponent(id)}/messages`, "POST", { text }),

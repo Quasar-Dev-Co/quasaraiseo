@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
 import { AuthProvider } from "@/hooks/use-auth";
+import { InboxCountsProvider } from "@/hooks/use-inbox-counts";
 import { WorkspaceProvider } from "@/hooks/use-workspace";
 import { Providers } from "@/components/Providers";
 
@@ -60,7 +61,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <AuthProvider>
           <WorkspaceProvider>
-            <Providers>{children}</Providers>
+            <InboxCountsProvider>
+              <Providers>{children}</Providers>
+            </InboxCountsProvider>
           </WorkspaceProvider>
         </AuthProvider>
       </body>

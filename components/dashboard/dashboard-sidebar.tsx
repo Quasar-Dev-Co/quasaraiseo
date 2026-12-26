@@ -10,13 +10,14 @@ import { LogOut, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { setMobileSidebarOpen } from "@/lib/store/mcpSlice";
 import { useAuth } from "@/hooks/use-auth";
+import { useInboxCounts } from "@/hooks/use-inbox-counts";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "@/lib/navigation";
 
 // Navigation follows the order work actually happens in: plan, create,
 // publish, measure. Each entry says in a few words what it is for.
 
-function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
+function NavLink({ item, active, count = 0, onNavigate }: { item: NavItem; active: boolean; count?: number; onNavigate?: () => void }) {
   const Icon = item.icon;
   return (
     <Link
@@ -48,6 +49,12 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
           {item.hint}
         </span>
       </span>
+      {count > 0 && (
+        <span className="ml-auto mt-0.5 grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-brand-700 px-1.5 text-[11px] font-bold tabular-nums text-white">
+          <span aria-hidden>{count > 99 ? "99+" : count}</span>
+          <span className="sr-only">{count} new</span>
+        </span>
+      )}
     </Link>
   );
 }
@@ -80,6 +87,8 @@ export function DashboardSidebar({ mobileOpen = false, onMobileClose }: { mobile
   const router = useRouter();
   const { user, logout } = useAuth();
   const { preferences } = useWorkspace();
+  const inbox = useInboxCounts();
+  const counts: Record<string, number> = { "/client-messages": inbox.messages, "/enquiries": inbox.enquiries };
 
   const isActive = (href: string) => (href === "/dashboard" ? pathname === "/dashboard" : !!pathname?.startsWith(href));
 
@@ -116,7 +125,7 @@ export function DashboardSidebar({ mobileOpen = false, onMobileClose }: { mobile
               )}
               <div className="space-y-0.5">
                 {items.map((item) => (
-                  <NavLink key={item.href} item={item} active={isActive(item.href)} onNavigate={close} />
+                  <NavLink key={item.href} item={item} active={isActive(item.href)} count={counts[item.href]} onNavigate={close} />
                 ))}
               </div>
             </div>
