@@ -219,7 +219,7 @@ Read-only. Parameters: `site` (required), `days` (default 30), `approval` (`all`
 Read-only. Parameters: `site` (required). Date, title, `has_ai_figures`, `has_pdf` and `client_sees` per report, newest first, including drafts.
 
 ### `portal_report_get` — Read a monthly report of a client
-Read-only. Parameters: `site` (required), `report_date` (default the newest). Returns `title`, `note` and `ai` in the form `portal_report_upsert` takes, plus `client_sees` and `waiting_change`.
+Read-only. Parameters: `site` (required), `report_date` (default the newest). Returns `title`, `note` and `ai` in the form `portal_report_upsert` takes, plus `client_sees` and `waiting_change`. On connections from MCP for Clients Portal also `goals` (what the client sees now), `waiting_goals` and `missing` (what a complete AI answers page still lacks).
 
 ### `portal_report_upsert` — Save a monthly report for a client
 Changes data (draft). Tracked connections only. Send only numbers that were really measured.
@@ -233,10 +233,14 @@ Parameters: `site`, `report_date`, `title` (required), `note`, and `ai` (require
 - `pages`: `[{ title, url, now, prev }]`; the homepage must be first, because the portal shows it as "Homepage in AI answers"
 - `checks`: `[{ question, aio, gpt, google }]`; each channel is `null` (not checked) or `[status, { nl, en }]` with status `yes`, `no`, `source` or `top`
 
+Next to `ai`: `goals` (`ai`, `impr`, `clicks`), the monthly goals of the client as the user gave them. They wait with the report and replace the current goals when it is approved.
+
 ## WordPress tools
 
 ### `quasar_guide` — How to use the WordPress tools
 Read-only.
+
+On connections from MCP for Clients Portal the guide starts with the client portal part (backend `client-guide.ts`): the exact form of every field, what a complete AI answers and Improvements page needs, a complete example website, and the checklist to verify it. Keys from Settings → MCP access get the WordPress part only.
 
 Read this first when you will work on a WordPress site: the rules (read before write, small edits with wp_patch_post_content, dry runs, confirm before deleting) and step-by-step recipes for common tasks (add a sentence or link to a post, SEO titles, menus, alt texts, new posts, backups).
 

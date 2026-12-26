@@ -12,7 +12,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
 } from "@/components/ui/shadcn-alert-dialog";
-import { clientApprovalsApi, type Approvals, type Choice, type Fix, type AiFigures, type FixItem, type GeoItem, type ReportItem, type SpeedItem, type Text } from "@/lib/client-approvals-api";
+import { clientApprovalsApi, type Approvals, type Choice, type Fix, type AiFigures, type FixItem, type GeoItem, type Goals, type ReportItem, type SpeedItem, type Text } from "@/lib/client-approvals-api";
 import { authToken, realtimeUrl } from "@/lib/client-messages-api";
 
 // What a connected AI app added for clients (technical fixes, monthly reports, AI answer checks, speed tests) waits here until
@@ -186,8 +186,10 @@ function Figures({ ai }: { ai: AiFigures | null }) {
   );
 }
 
+const GOALS: Array<[keyof Goals, string]> = [["ai", "AI answers per month"], ["impr", "Seen in Google per month"], ["clicks", "Visitors from Google per month"]];
+
 function ReportRow({ item, buttons }: { item: ReportItem; buttons: ReactNode }) {
-  const { report, pending } = item;
+  const { report, pending } = item, goals = pending?.goals ?? report.goals;
   const label = "text-xs font-medium text-slate-500 dark:text-slate-400";
   const parts = ([["title", "Title"], ["note", "Note"], ["ai", "AI answer figures"]] as const).filter(([key]) => (pending ? key in pending : key !== "title" && report[key]));
   const show = (key: "title" | "note" | "ai", from: Partial<typeof report>) => (key === "ai" ? <Figures ai={from.ai ?? null} /> : <Both value={from[key] ?? null} />);
@@ -213,6 +215,14 @@ function ReportRow({ item, buttons }: { item: ReportItem; buttons: ReactNode }) 
               </dd>
             </div>
           ))}
+          {goals && (
+            <div>
+              <dt className={label}>New goals for this client</dt>
+              {GOALS.map(([key, name]) => goals[key] !== undefined && (
+                <dd key={key} className="mt-0.5">{name}: <span className="text-slate-500 dark:text-slate-400">{item.goalsNow?.[key]?.toLocaleString() ?? "no goal"}</span> → <b className="tabular-nums">{goals[key].toLocaleString()}</b></dd>
+              ))}
+            </div>
+          )}
         </dl>
         {item.approvedBy && !pending && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Approved by {item.approvedBy}</p>}
       </div>

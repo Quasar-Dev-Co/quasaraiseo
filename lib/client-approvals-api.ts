@@ -64,12 +64,23 @@ export interface AiFigures {
   checks?: Array<{ question: string; aio: Channel; gpt: Channel; google: Channel }> | null;
 }
 
-export interface Report { reportDate: string; title: Text; note: Text; ai: AiFigures | null }
+/** Monthly goals: AI answers, seen in Google, visitors from Google. */
+export type Goals = Partial<Record<"ai" | "impr" | "clicks", number>>;
+
+export interface Report {
+  reportDate: string;
+  title: Text;
+  note: Text;
+  ai: AiFigures | null;
+  /** New goals that wait together with the report. */
+  goals?: Goals | null;
+}
 
 export interface ReportItem extends Item {
   isNew?: boolean;
   report: Report;
   pending: Partial<Omit<Report, "reportDate">> | null;
+  goalsNow?: Goals;
   version: string;
 }
 
