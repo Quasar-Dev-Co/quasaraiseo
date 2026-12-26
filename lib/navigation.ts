@@ -113,7 +113,7 @@ export const NAV_GROUPS: NavGroup[] = [
         href: "/external-mcp",
         label: "External MCP",
         hint: "Connect Claude, ChatGPT and other AI apps",
-        description: "Connect Claude, ChatGPT, Meta AI, Antigravity, Cursor or any MCP app to Quasar, and track and undo everything they change.",
+        description: "Connect Claude, ChatGPT, Muse, Antigravity, Cursor or any MCP app to Quasar, and track and undo everything they change.",
         icon: Cable,
         superOnly: true,
       },

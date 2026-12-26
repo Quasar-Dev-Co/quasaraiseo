@@ -1,12 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   AlertCircle, AlertTriangle, Bot, Check, ChevronDown, ChevronRight, Copy, Database, ExternalLink, FileText, KeyRound, Loader2,
   MousePointerClick, Plug, RefreshCw, Search, Server, ShieldAlert, Terminal, Trash2, Undo2, Unplug, Zap, type LucideIcon,
 } from "lucide-react";
 
-import { Antigravity, Claude, ClaudeCode, Cursor, MCP, MetaAI, OpenAI } from "@lobehub/icons";
+import { Antigravity, Claude, ClaudeCode, Cursor, MCP, OpenAI } from "@lobehub/icons";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { RequireAuth } from "@/components/auth/require-auth";
@@ -127,7 +128,7 @@ const APPS: AppGuide[] = [
     ],
   },
   {
-    id: "muse", name: "Meta AI (Muse Spark)", logo: <MetaAI.Avatar size={40} shape="square" />, note: "meta.ai and Meta Muse",
+    id: "muse", name: "Muse", logo: <Image src="/muse/muse.jpeg" alt="" width={40} height={40} className="size-10 object-cover" />, note: "meta.ai and Meta Muse",
     open: { label: "Open Meta AI", href: "https://www.meta.ai/" },
     steps: () => [
       <>Click <b>Copy the message for Muse</b> and paste it into a new Meta AI chat.</>,
