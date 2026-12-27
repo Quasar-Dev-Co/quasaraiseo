@@ -157,7 +157,7 @@ export const NAV_GROUPS: NavGroup[] = [
         href: "/client-links",
         label: "Client links",
         hint: "Send customers their results",
-        description: "Send a customer a link to the results of their website. They open it and see everything, without a login.",
+        description: "Save a client once, tick their websites and send one link. They open it and see all their results, without a login.",
         icon: Send,
       },
       {
