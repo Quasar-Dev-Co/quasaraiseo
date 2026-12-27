@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { io } from "socket.io-client";
-import { AlertCircle, ArrowRight, BadgeCheck, Check, EyeOff, Info, Loader2, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowRight, BadgeCheck, Check, Eye, EyeOff, Info, Loader2, Trash2, X } from "lucide-react";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -12,15 +12,18 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
 } from "@/components/ui/shadcn-alert-dialog";
-import { clientApprovalsApi, type Approvals, type Choice, type Fix, type AiFigures, type FixItem, type GeoItem, type Goals, type ReportItem, type SpeedItem, type Text } from "@/lib/client-approvals-api";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/hooks/use-auth";
+import { AUTO_APPROVED, clientApprovalsApi, type Approvals, type AutoApprove, type Choice, type Fix, type AiFigures, type FixItem, type GeoItem, type Goals, type ReportItem, type SpeedItem, type Text } from "@/lib/client-approvals-api";
 import { authToken, realtimeUrl } from "@/lib/client-messages-api";
 
 // What a connected AI app added for clients (technical fixes, monthly reports, AI answer checks, speed tests) waits here until
-// someone approves it. Live (Socket.IO /team): new items and choices of colleagues show by themselves.
+// someone approves it, or goes to the client at once when an admin turned on Auto approve. Live (Socket.IO /team): new items and choices of colleagues show by themselves.
 
 const card = "rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/50";
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const approvedBy = (by: string) => (by === AUTO_APPROVED ? "Approved automatically" : `Approved by ${by}`);
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 const CATEGORY: Record<Fix["category"], string> = { indexing: "Indexing", content: "Content", links: "Links", geo: "AI answers", speed: "Speed" };
@@ -85,7 +88,7 @@ function FixRow({ item, buttons }: { item: FixItem; buttons: ReactNode }) {
                 <div key={key}><dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt><dd className="mt-0.5"><Both value={fix[key]} /></dd></div>
               ))}
             </dl>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Found {date(fix.foundOn)}{fix.fixedOn && ` · Fixed ${date(fix.fixedOn)}`}{item.approvedBy && ` · Approved by ${item.approvedBy}`}</p>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Found {date(fix.foundOn)}{fix.fixedOn && ` · Fixed ${date(fix.fixedOn)}`}{item.approvedBy && ` · ${approvedBy(item.approvedBy)}`}</p>
           </>
         )}
       </div>
@@ -105,7 +108,7 @@ function GeoRow({ item, buttons }: { item: GeoItem; buttons: ReactNode }) {
         </p>
         {item.answerExcerpt && <p className="mt-2 max-w-3xl whitespace-pre-line break-words rounded-lg bg-slate-50 px-3 py-2 dark:bg-white/5">{item.answerExcerpt}</p>}
         <p className="mt-1.5 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>Checked {date(item.checkedAt)}{item.approvedBy && ` · Approved by ${item.approvedBy}`}</span>
+          <span>Checked {date(item.checkedAt)}{item.approvedBy && ` · ${approvedBy(item.approvedBy)}`}</span>
           {item.citedUrl && /^https?:\/\//i.test(item.citedUrl) && <a href={item.citedUrl} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">{item.citedUrl}</a>}
         </p>
       </div>
@@ -123,7 +126,7 @@ function SpeedRow({ item, buttons }: { item: SpeedItem; buttons: ReactNode }) {
           <Badge>Google PageSpeed, mobile</Badge>
         </p>
         <p className="mt-2">Loading time {(item.lcpMs / 1000).toFixed(1)} s · Blocked for {item.tbtMs} ms · Layout shift {item.cls.toFixed(2)}</p>
-        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Tested {date(item.checkedAt)}{item.approvedBy && ` · Approved by ${item.approvedBy}`}</p>
+        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Tested {date(item.checkedAt)}{item.approvedBy && ` · ${approvedBy(item.approvedBy)}`}</p>
       </div>
       {buttons}
     </li>
@@ -224,7 +227,7 @@ function ReportRow({ item, buttons }: { item: ReportItem; buttons: ReactNode }) 
             </div>
           )}
         </dl>
-        {item.approvedBy && !pending && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Approved by {item.approvedBy}</p>}
+        {item.approvedBy && !pending && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{approvedBy(item.approvedBy)}</p>}
       </div>
       {buttons}
     </li>
@@ -282,6 +285,48 @@ function SiteGroup({ group, waiting, busy, act, ask }: { group: { id: string; na
   );
 }
 
+/** The switch. Turning on asks first, because clients then see AI work that nobody checked. */
+function AutoApproveBar({ auto, waiting, busy, change }: { auto: AutoApprove; waiting: number; busy: boolean; change: (on: boolean, withWaiting: boolean) => void }) {
+  const { user } = useAuth();
+  const [asking, setAsking] = useState(false);
+  const [withWaiting, setWithWaiting] = useState(true);
+  const admin = user?.role === "super";
+  return (
+    <section className={`${card} mb-4 flex items-start gap-4 px-5 py-4`} aria-label="Auto approve">
+      <Switch className="mt-0.5" checked={auto.on} disabled={!admin || busy} aria-labelledby="auto-approve-name" aria-describedby="auto-approve-text"
+        onCheckedChange={(on) => { if (on) { setWithWaiting(true); setAsking(true); } else change(false, false); }} />
+      <div className="min-w-0 text-sm">
+        <p id="auto-approve-name" className="font-semibold text-slate-950 dark:text-white">Auto approve</p>
+        <p id="auto-approve-text" className="mt-0.5 text-slate-600 dark:text-slate-400">
+          {auto.on
+            ? <>On{auto.by && auto.at && <> since {date(auto.at)}, by <span className="break-words">{auto.by}</span></>}. Clients see what a connected AI app adds at once, without a check.{waiting > 0 && " What was already waiting, or was hidden by someone, stays below until you decide."}</>
+            : "Off. Clients see what a connected AI app adds after someone approves it here."}
+          {!admin && " Only an admin can change this."}
+        </p>
+      </div>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia><Eye /></AlertDialogMedia>
+            <AlertDialogTitle>Turn on Auto approve?</AlertDialogTitle>
+            <AlertDialogDescription>Clients will see everything a connected AI app adds or changes at once, also when a number or text is wrong. You can hide an item or turn this off at any time.</AlertDialogDescription>
+          </AlertDialogHeader>
+          {waiting > 0 && (
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 dark:border-white/10 dark:text-slate-200">
+              <input type="checkbox" checked={withWaiting} onChange={(e) => setWithWaiting(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-brand-700" />
+              Also approve {waiting === 1 ? "the item" : `all ${waiting} items`} waiting now
+            </label>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setAsking(false); change(true, withWaiting && waiting > 0); }}>Turn on</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
+
 function ClientApprovals() {
   const [data, setData] = useState<Approvals | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -331,6 +376,22 @@ function ClientApprovals() {
     setBusy(false);
   };
 
+  const switchAuto = async (on: boolean, withWaiting: boolean) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await clientApprovalsApi.setAuto(on);
+    } catch (e) {
+      await load();
+      setError(messageOf(e));
+      setBusy(false);
+      return;
+    }
+    if (withWaiting && data) return act("approve", only(data));
+    await load();
+    setBusy(false);
+  };
+
   const shown = tab === "waiting" ? data : data?.approved;
   const groups = useMemo(() => {
     const bySite = new Map<string, { id: string; name: string; url: string } & Choice>();
@@ -360,6 +421,8 @@ function ClientApprovals() {
         </p>
       )}
 
+      {data?.autoApprove && <AutoApproveBar auto={data.autoApprove} waiting={size(data)} busy={busy} change={switchAuto} />}
+
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div role="tablist" aria-label="Show" className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-slate-900/50">
           {([["waiting", "Waiting", data?.waiting], ["approved", "Visible to clients", undefined]] as const).map(([id, label, count]) => (
@@ -380,7 +443,7 @@ function ClientApprovals() {
         <div className={`${card} px-5 py-10 text-center`}>
           <BadgeCheck className="mx-auto size-7 text-slate-400" />
           <p className="mt-2 text-sm font-medium text-slate-900 dark:text-white">{tab === "waiting" ? "Nothing waits for approval" : "Nothing from an AI app is visible yet"}</p>
-          <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600 dark:text-slate-400">When a connected AI app adds a technical fix, a monthly report, an AI answer check or a speed test for a client, it shows up here first.</p>
+          <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600 dark:text-slate-400">When a connected AI app adds a technical fix, a monthly report, an AI answer check or a speed test for a client, it {data.autoApprove?.on ? "goes straight to Visible to clients." : "shows up here first."}</p>
         </div>
       ) : (
         <div className="space-y-4">

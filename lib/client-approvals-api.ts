@@ -1,7 +1,8 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 // Client approvals: improvements, monthly reports, AI answer checks and speed tests that an AI app added through
-// MCP. The client portal shows them only after someone approved them here.
+// MCP. The client portal shows them only after someone approved them here, or at once when the admin turned on
+// Auto approve.
 // Backend: src/modules/portal/portal.approvals.ts (/api/client-approvals, everyone signed in).
 
 function authHeaders(): Record<string, string> {
@@ -105,7 +106,14 @@ export interface SpeedItem extends Item {
 
 export interface Choice { fixes: FixItem[]; reports: ReportItem[]; geo: GeoItem[]; speed: SpeedItem[] }
 
+/** On: what an AI app adds is visible to clients at once. Only a super user can change it. */
+export interface AutoApprove { on: boolean; by: string | null; at: string | null }
+
+/** Shown as `approvedBy` when no person approved the item. */
+export const AUTO_APPROVED = "Auto approve";
+
 export interface Approvals extends Choice {
+  autoApprove?: AutoApprove;
   waiting: number;
   approved: Choice;
 }
@@ -116,6 +124,7 @@ const versions = (c: Choice) => ({ fixes: read(c.fixes), reports: read(c.reports
 
 export const clientApprovalsApi = {
   list: () => request<Approvals>(),
+  setAuto: (on: boolean) => request<{ autoApprove: AutoApprove }>("/auto", { on }),
   approve: (c: Choice) => request<Answer>("/approve", versions(c)),
   reject: (c: Choice) => request<Answer>("/reject", versions(c)),
   hide: (c: Choice) => request<Answer>("/hide", { fixes: c.fixes.map((f) => f.id), reports: c.reports.map((r) => r.id), geo: c.geo.map((g) => g.id), speed: c.speed.map((s) => s.id) }),

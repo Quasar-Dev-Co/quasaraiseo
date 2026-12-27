@@ -172,7 +172,7 @@ Parameters:
 
 "Tracked connections only" means: connections from Quasar → MCP for Clients Portal with Read + change or Full system access. Every write is in the Tracker with Undo.
 
-What these tools add for the client portal is a draft. The client sees it after someone approved it in Quasar → Client approvals.
+What these tools add for the client portal is a draft. The client sees it after someone approved it in Quasar → Client approvals. When an admin turned on **Auto approve** on that page, new items and changes to visible ones are approved at once; an item that was already waiting, or that a person hid, keeps waiting. The `note` in each answer says whether the client sees it now, and `quasar_guide` says which mode is on.
 
 ### `create_task` — Create a task
 Changes data. Tracked connections only.
