@@ -1,16 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, Check, ChevronDown, Copy, ExternalLink, Folder, FolderOpen, Link2, Loader2, Mail, Pencil, PowerOff, Trash2, UserPlus, type LucideIcon } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Copy, ExternalLink, Folder, FolderOpen, Link2, Loader2, Mail, Pencil, PowerOff, Trash2, UserPlus } from "lucide-react";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
-} from "@/components/ui/shadcn-alert-dialog";
+import { AskDialog, card, ClientLinksNav, field, label, many, messageOf, type Ask } from "@/components/client-links/shared";
 import { clientLinksApi, MAX_WEBSITES, type Client, type ClientLink, type ClientProfile, type LinkWebsite } from "@/lib/client-links-api";
 
 // Everyone signed in: save a customer once, then tick their websites and send one email. The customer
@@ -23,15 +20,7 @@ const DURATIONS = [
   { label: "No end date", days: null },
 ];
 
-const field =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 disabled:opacity-60 dark:border-white/10 dark:bg-slate-800 dark:text-white";
-const label = "mb-1.5 block text-[13px] font-medium text-slate-700 dark:text-slate-300";
-const card = "rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/50";
-
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-
 function CopyButton({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -47,35 +36,6 @@ function CopyButton({ url }: { url: string }) {
     <Button type="button" size="lg" variant="outline" onClick={copy}>
       {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
     </Button>
-  );
-}
-
-// What a button asks before it acts.
-type Ask = { icon: LucideIcon; title: string; text: string; action: string; danger?: boolean; run: () => Promise<unknown> };
-
-function AskDialog({ ask, close, act }: { ask: Ask | null; close: () => void; act: (action: () => Promise<unknown>) => void }) {
-  const Shown = ask?.icon ?? Mail;
-  return (
-    <AlertDialog open={ask !== null} onOpenChange={(open) => { if (!open) close(); }}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia className={ask?.danger ? "bg-destructive/10 text-destructive" : "bg-brand-50 text-brand-700 dark:bg-brand-400/10 dark:text-brand-300"}>
-            <Shown />
-          </AlertDialogMedia>
-          <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
-          <AlertDialogDescription>{ask?.text}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={ask?.danger ? "destructive" : "default"}
-            onClick={() => { if (ask) act(ask.run); close(); }}
-          >
-            {ask?.action}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 
@@ -395,6 +355,7 @@ function ClientLinks() {
   return (
     <>
       <PageHeader />
+      <ClientLinksNav />
 
       {error && (
         <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-200">

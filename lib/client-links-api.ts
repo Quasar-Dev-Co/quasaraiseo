@@ -8,7 +8,7 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function request<T>(path = "", method = "GET", body?: unknown): Promise<T> {
+export async function request<T>(path = "", method = "GET", body?: unknown): Promise<T> {
   const res = await fetch(`${API_BASE_URL}/api/client-links${path}`, {
     method,
     headers: { "Content-Type": "application/json", ...authHeaders() },
